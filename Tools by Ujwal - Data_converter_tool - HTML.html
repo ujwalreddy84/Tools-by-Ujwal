@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Format Converter — Tools by Ujwal</title>
+<style>
+/* ── Reset & Variables ───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:        #F0F4F8;
+  --card:      #FFFFFF;
+  --accent:    #2563EB;
+  --accent-d:  #1D4ED8;
+  --accent-l:  #EFF6FF;
+  --border:    #E2E8F0;
+  --border-d:  #CBD5E1;
+  --txt:       #1E293B;
+  --txt-m:     #64748B;
+  --txt-l:     #94A3B8;
+  --green:     #059669;
+  --green-bg:  #ECFDF5;
+  --red:       #DC2626;
+  --banner:    #1E3A5F;
+  --font:      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono:      'Consolas', 'Cascadia Code', 'Courier New', monospace;
+  --r:         8px;
+  --sh:        0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --sh-md:     0 4px 12px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.04);
+}
+
+/* ── Page shell ──────────────────────────────────────────────────────── */
+html, body {
+  height: 100%; overflow: hidden;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--txt);
+  font-size: 13px;
+}
+#app { display: flex; flex-direction: column; height: 100%; }
+
+/* ── Banner ──────────────────────────────────────────────────────────── */
+#banner {
+  background: var(--banner);
+  height: 50px; flex-shrink: 0;
+  display: flex; align-items: center; padding: 0 18px; gap: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.18);
+}
+#banner .ico { font-size: 22px; }
+#banner .title { font-size: 15px; font-weight: 700; color: #fff; }
+#banner .sub   { font-size: 12px; color: #93C5FD; }
+
+/* ── Main two-panel area ─────────────────────────────────────────────── */
+#main {
+  flex: 1; min-height: 0;
+  display: flex; gap: 10px;
+  padding: 10px 10px 0;
+}
+
+/* ── Panel card ──────────────────────────────────────────────────────── */
+.panel {
+  flex: 1; min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  box-shadow: var(--sh);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.panel-hdr {
+  background: var(--accent-l);
+  border-bottom: 1px solid #BFDBFE;
+  padding: 8px 14px;
+  display: flex; align-items: center; gap: 8px;
+  flex-shrink: 0;
+}
+.panel-hdr h2 { font-size: 12.5px; font-weight: 700; color: var(--accent); }
+
+/* ── Format badge ────────────────────────────────────────────────────── */
+.fmt-badge {
+  font-size: 10.5px; font-weight: 700;
+  padding: 2px 9px; border-radius: 20px;
+  background: #F1F5F9; color: var(--txt-m);
+  letter-spacing: .04em; text-transform: uppercase;
+  transition: background .2s, color .2s;
+}
+.fmt-badge.xml  { background: #D1FAE5; color: #065F46; }
+.fmt-badge.json { background: #DBEAFE; color: #1E40AF; }
+.fmt-badge.csv  { background: #FEF3C7; color: #92400E; }
+
+/* ── Toolbar row ─────────────────────────────────────────────────────── */
+.toolbar {
+  display: flex; align-items: center; gap: 7px;
+  padding: 10px 12px 6px; flex-shrink: 0;
+}
+
+/* ── Delimiter row ───────────────────────────────────────────────────── */
+.delim-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 3px 14px 5px; flex-shrink: 0;
+}
+.delim-row > label { font-size: 11.5px; color: var(--txt-m); white-space: nowrap; }
+.delim-row select  { width: 160px; }
+.hint { font-size: 11px; color: var(--txt-l); }
+
+/* ── Detect label ────────────────────────────────────────────────────── */
+.detect-lbl {
+  font-size: 11.5px; color: var(--txt-m);
+  padding: 2px 14px 4px; flex-shrink: 0;
+  min-height: 22px;
+}
+.detect-lbl.ok   { color: var(--green); }
+.detect-lbl.warn { color: #B45309; }
+
+/* ── Textarea wrapper ────────────────────────────────────────────────── */
+.ta-wrap {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 0 10px;
+}
+textarea {
+  flex: 1; min-height: 0;
+  font-family: var(--mono); font-size: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 6px; padding: 10px 12px;
+  resize: none; outline: none;
+  background: #FAFBFC; color: var(--txt);
+  transition: border-color .15s, box-shadow .15s;
+  line-height: 1.55;
+}
+textarea:focus  { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+textarea::placeholder { color: var(--txt-l); }
+
+/* drag-over highlight */
+.panel.drag-over { box-shadow: 0 0 0 3px var(--accent); }
+
+/* ── Convert button ──────────────────────────────────────────────────── */
+.convert-wrap { padding: 8px 10px 10px; flex-shrink: 0; }
+
+/* ── Buttons ─────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer;
+  font-family: var(--font); font-size: 12.5px; font-weight: 500;
+  transition: background .13s, box-shadow .13s, transform .08s;
+  white-space: nowrap;
+}
+.btn:active { transform: translateY(1px); }
+
+.btn-ghost {
+  background: #F1F5F9; color: var(--txt);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: #E2E8F0; }
+
+.btn-primary {
+  background: var(--accent); color: #fff;
+}
+.btn-primary:hover { background: var(--accent-d); box-shadow: 0 2px 8px rgba(37,99,235,.35); }
+
+.btn-convert {
+  width: 100%; justify-content: center;
+  padding: 10px; font-size: 13.5px; font-weight: 700;
+  background: var(--accent); color: #fff; border-radius: 7px;
+  letter-spacing: .02em;
+}
+.btn-convert:hover { background: var(--accent-d); box-shadow: 0 4px 14px rgba(37,99,235,.4); }
+
+/* ── Output format radios ────────────────────────────────────────────── */
+.out-fmt-row {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 9px 14px 5px; flex-shrink: 0;
+}
+.out-fmt-row .lbl { font-size: 12.5px; font-weight: 600; color: var(--txt); margin-right: 4px; }
+
+.fmt-radio { display: none; }
+.fmt-radio-lbl {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 13px; border-radius: 20px; cursor: pointer;
+  border: 1.5px solid var(--border);
+  background: #F8FAFC; color: var(--txt-m);
+  font-size: 12.5px; font-weight: 500;
+  transition: all .15s; user-select: none;
+}
+.fmt-radio:checked + .fmt-radio-lbl {
+  background: var(--accent-l); border-color: var(--accent);
+  color: var(--accent); font-weight: 600;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.fmt-radio-lbl:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Options strip ───────────────────────────────────────────────────── */
+.opts-strip {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 4px 14px 8px; flex-shrink: 0; min-height: 36px;
+}
+.opts-strip > label { font-size: 11.5px; color: var(--txt-m); white-space: nowrap; }
+
+/* ── Generic form controls ───────────────────────────────────────────── */
+select, input[type="text"] {
+  font-family: var(--font); font-size: 12px;
+  border: 1.5px solid var(--border); border-radius: 5px;
+  padding: 4px 8px; background: #FAFBFC; color: var(--txt);
+  outline: none; transition: border-color .15s, box-shadow .15s;
+}
+select:focus, input[type="text"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+}
+input[type="text"].short { width: 90px; }
+input[type="text"].xshort { width: 52px; }
+select.wide { width: 170px; }
+
+/* ── Divider ─────────────────────────────────────────────────────────── */
+hr { border: none; border-top: 1px solid var(--border); flex-shrink: 0; }
+
+/* ── Row badge ───────────────────────────────────────────────────────── */
+#rowBadge {
+  margin-left: auto; font-size: 11px; font-weight: 600;
+  color: var(--green); min-width: 0;
+}
+
+/* ── Output action bar ───────────────────────────────────────────────── */
+.out-actions { display: flex; gap: 8px; padding: 8px 10px 10px; flex-shrink: 0; }
+
+/* ── Status bar ──────────────────────────────────────────────────────── */
+#statusbar {
+  height: 26px; flex-shrink: 0;
+  background: #1E293B; display: flex; align-items: center;
+  padding: 0 14px; font-size: 11.5px; color: #94A3B8;
+}
+
+/* ── Toast ───────────────────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 42px; left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  background: #1E293B; color: #fff;
+  font-size: 12.5px; padding: 7px 18px;
+  border-radius: 8px; box-shadow: var(--sh-md);
+  opacity: 0; transition: opacity .18s, transform .18s;
+  pointer-events: none; z-index: 999;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#toast.err  { background: #991B1B; }
+#toast.ok   { background: #065F46; }
+
+/* ── Drop zone message ───────────────────────────────────────────────── */
+.drop-msg {
+  position: absolute; inset: 0; display: none;
+  align-items: center; justify-content: center;
+  background: rgba(239,246,255,.92);
+  border-radius: var(--r); z-index: 10;
+  font-size: 14px; font-weight: 600; color: var(--accent);
+  pointer-events: none;
+}
+.panel { position: relative; }
+.panel.drag-over .drop-msg { display: flex; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Banner -->
+  <div id="banner">
+    <span class="ico">⇄</span>
+    <span class="title">Data Format Converter</span>
+    <span class="sub">— Tools by Ujwal</span>
+  </div>
+
+  <!-- Panels -->
+  <div id="main">
+
+    <!-- ① INPUT PANEL -->
+    <div class="panel" id="inputPanel">
+      <div class="drop-msg">📂 Drop file here</div>
+
+      <div class="panel-hdr">
+        <h2>① Input Data</h2>
+        <span class="fmt-badge" id="fmtBadge">paste or load a file</span>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="toolbar">
+        <button class="btn btn-ghost" onclick="loadFile()">📁 Load File</button>
+        <button class="btn btn-ghost" onclick="clearAll()">✕ Clear</button>
+        <input type="file" id="fileInput" accept=".xml,.json,.csv,.txt,*/*"
+               style="display:none" onchange="onFileChosen(this)">
+      </div>
+
+      <!-- Input delimiter override -->
+      <div class="delim-row">
+        <label for="inDelimSel">Input delimiter:</label>
+        <select id="inDelimSel" class="wide" onchange="onInDelimChange()">
+          <option value="auto">Auto-detect</option>
+          <option value=",">Comma  ( , )</option>
+          <option value="&#9;">Tab</option>
+          <option value=";">Semicolon  ( ; )</option>
+          <option value="|">Pipe  ( | )</option>
+          <option value="~">Tilde  ( ~ )</option>
+          <option value="^">Caret  ( ^ )</option>
+          <option value="#">Hash  ( # )</option>
+          <option value=":">Colon  ( : )</option>
+          <option value="custom">Custom…</option>
+        </select>
+        <input type="text" id="inDelimCustom" class="xshort"
+               placeholder="char" maxlength="1" style="display:none">
+        <span class="hint">← only needed if auto-detect fails</span>
+      </div>
+
+      <!-- Detect info -->
+      <div class="detect-lbl" id="detectLbl"></div>
+
+      <!-- Text area -->
+      <div class="ta-wrap">
+        <textarea id="inText" spellcheck="false"
+          placeholder="Paste XML, JSON, or CSV here…&#10;&#10;Or click  📁 Load File  above, or drag &amp; drop a file onto this panel."></textarea>
+      </div>
+
+      <!-- Convert button -->
+      <div class="convert-wrap">
+        <button class="btn btn-convert" onclick="doConvert()">▶&nbsp;&nbsp;Convert</button>
+      </div>
+    </div><!-- /input panel -->
+
+    <!-- ② OUTPUT PANEL -->
+    <div class="panel">
+      <div class="panel-hdr">
+        <h2>② Output</h2>
+        <span id="rowBadge"></span>
+      </div>
+
+      <!-- Output format radios -->
+      <div class="out-fmt-row">
+        <span class="lbl">Convert to:</span>
+
+        <input type="radio" class="fmt-radio" name="outFmt" id="r-xml"  value="xml"  onchange="buildOpts()">
+        <label class="fmt-radio-lbl" for="r-xml">🗂 XML</label>
+
+        <input type="radio" class="fmt-radio" name="outFmt" id="r-json" value="json" onchange="buildOpts()" checked>
+        <label class="fmt-radio-lbl" for="r-json">{ } JSON</label>
+
+        <input type="radio" class="fmt-radio" name="outFmt" id="r-csv"  value="csv"  onchange="buildOpts()">
+        <label class="fmt-radio-lbl" for="r-csv">📊 CSV</label>
+      </div>
+
+      <!-- Format-specific options (rebuilt dynamically) -->
+      <div class="opts-strip" id="optsStrip">
+        <span style="font-size:11.5px;color:var(--txt-l)">No additional options.</span>
+      </div>
+
+      <hr>
+
+      <!-- Output text area -->
+      <div class="ta-wrap">
+        <textarea id="outText" readonly spellcheck="false"
+          placeholder="&#x2190; click  ▶ Convert  to see output here"></textarea>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="out-actions">
+        <button class="btn btn-ghost"    onclick="copyOutput()">📋 Copy to Clipboard</button>
+        <button class="btn btn-primary"  onclick="saveOutput()">💾 Save File</button>
+      </div>
+    </div><!-- /output panel -->
+
+  </div><!-- /main -->
+
+  <!-- Status bar -->
+  <div id="statusbar">
+    Load a file or paste data into the Input panel, then click ▶ Convert.
+  </div>
+
+</div><!-- /app -->
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════ DELIMITER DETECTION ══
+
+const PRESET_DELIMS = [',', '\t', ';', '|', '~', '^', '#', ':'];
+
+/** Split a single CSV line, honouring double-quote escaping. */
+function csvSplitLine(line, delim) {
+  const cols = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = false;
+      } else cur += ch;
+    } else {
+      if (ch === '"') inQ = true;
+      else if (ch === delim) { cols.push(cur); cur = ''; }
+      else cur += ch;
+    }
+  }
+  cols.push(cur);
+  return cols;
+}
+
+/** Frequency-analysis heuristic: find a non-alphanumeric char consistent across lines. */
+function freqDetectDelimiter(text) {
+  const lines = text.split('\n').filter(l => l.trim()).slice(0, 10);
+  if (lines.length < 2) return null;
+  const candidates = {};
+  for (const ch of lines[0]) {
+    if (!/[\w\s"'\\]/.test(ch)) candidates[ch] = (candidates[ch] || 0) + 1;
+  }
+  let best = null, bestScore = 0;
+  for (const ch of Object.keys(candidates)) {
+    const counts = lines.map(l => [...l].filter(c => c === ch).length);
+    const mn = Math.min(...counts), mx = Math.max(...counts);
+    if (mn > 0 && (mx - mn) <= 1 && mn > bestScore) { bestScore = mn; best = ch; }
+  }
+  return best;
+}
+
+/** Return the most likely CSV delimiter. */
+function detectDelimiter(text) {
+  const lines = text.split('\n').filter(l => l.trim()).slice(0, 8);
+  if (lines.length < 2) return ',';
+  let bestDelim = null, bestScore = -1;
+  for (const d of PRESET_DELIMS) {
+    const counts = lines.map(l => csvSplitLine(l, d).length);
+    const col0 = counts[0];
+    if (col0 <= 1) continue;
+    const consistent = counts.every(c => c === col0);
+    const score = consistent ? col0 : 0;
+    if (score > bestScore) { bestScore = score; bestDelim = d; }
+  }
+  if (bestDelim) return bestDelim;
+  return freqDetectDelimiter(text) || ',';
+}
+
+/** Return 'xml' | 'json' | 'csv' | null. */
+function detectFormat(text) {
+  const t = text.trim();
+  if (!t) return null;
+  if (t.startsWith('<')) return 'xml';
+  if (t[0] === '{' || t[0] === '[') return 'json';
+  const d = detectDelimiter(t);
+  const lines = t.split('\n').filter(l => l.trim()).slice(0, 3);
+  if (lines.length >= 2 && csvSplitLine(lines[0], d).length > 1) return 'csv';
+  if (freqDetectDelimiter(t)) return 'csv';
+  return null;
+}
+
+// ════════════════════════════════════════════════════════ CSV ════════════════
+
+function parseCSV(text, delim) {
+  const lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n')
+                    .filter(l => l.trim());
+  if (lines.length < 2) return [];
+  const headers = csvSplitLine(lines[0], delim).map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const vals = csvSplitLine(line, delim);
+    const row = {};
+    headers.forEach((h, j) => { row[h] = j < vals.length ? vals[j] : ''; });
+    return row;
+  });
+}
+
+function rowsToCSV(rows, delim) {
+  if (!rows.length) return '';
+  const headers = [...new Set(rows.flatMap(r => Object.keys(r)))];
+  const esc = (v, d) => {
+    const s = (v == null) ? '' : String(v);
+    if (s.includes(d) || s.includes('"') || s.includes('\n') || s.includes('\r'))
+      return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  };
+  const lines = [headers.map(h => esc(h, delim)).join(delim)];
+  for (const row of rows)
+    lines.push(headers.map(h => esc(row[h] ?? '', delim)).join(delim));
+  return lines.join('\n');
+}
+
+// ════════════════════════════════════════════════════════ JSON ═══════════════
+
+function flatten(obj, prefix) {
+  prefix = prefix || '';
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+      Object.assign(out, flatten(v, key));
+    } else if (Array.isArray(v)) {
+      v.forEach((item, i) => {
+        const ik = `${key}[${i}]`;
+        if (typeof item === 'object' && item !== null) Object.assign(out, flatten(item, ik));
+        else out[ik] = item == null ? '' : String(item);
+      });
+    } else {
+      out[key] = v == null ? '' : String(v);
+    }
+  }
+  return out;
+}
+
+function parseJSON(text) {
+  const data = JSON.parse(text);
+  if (Array.isArray(data))
+    return data.map(r => (typeof r === 'object' && r) ? flatten(r) : { value: String(r) });
+  if (typeof data === 'object' && data) {
+    for (const v of Object.values(data))
+      if (Array.isArray(v) && v.length && v.every(i => typeof i === 'object' && i))
+        return v.map(i => flatten(i));
+    return [flatten(data)];
+  }
+  return [{ value: String(data) }];
+}
+
+function rowsToJSON(rows) { return JSON.stringify(rows, null, 2); }
+
+// ════════════════════════════════════════════════════════ XML ════════════════
+
+function flattenElem(elem, prefix) {
+  const out = {};
+  // Attributes
+  for (const attr of Array.from(elem.attributes)) {
+    const key = prefix ? `${prefix}.@${attr.localName}` : `@${attr.localName}`;
+    out[key] = attr.value;
+  }
+  if (elem.children.length === 0) {
+    // Leaf — capture text
+    const txt = elem.textContent.trim();
+    if (txt) out[prefix || elem.localName] = txt;
+    return out;
+  }
+  // Count children by local name
+  const cc = {}, cs = {};
+  for (const c of Array.from(elem.children)) cc[c.localName] = (cc[c.localName] || 0) + 1;
+  for (const child of Array.from(elem.children)) {
+    const n = child.localName;
+    cs[n] = (cs[n] || 0) + 1;
+    const base = prefix ? `${prefix}.${n}` : n;
+    const np   = cc[n] > 1 ? `${base}[${cs[n]-1}]` : base;
+    Object.assign(out, flattenElem(child, np));
+  }
+  return out;
+}
+
+function parseXML(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const errNode = doc.querySelector('parsererror');
+  if (errNode) throw new Error('XML parse error: ' + errNode.textContent.slice(0, 160));
+  const root = doc.documentElement;
+  const cc = {};
+  for (const c of Array.from(root.children)) cc[c.localName] = (cc[c.localName] || 0) + 1;
+  const rep = Object.entries(cc).filter(([,v]) => v > 1).map(([k]) => k);
+  if (rep.length) {
+    const primary = rep.reduce((a, b) => (cc[a] >= cc[b] ? a : b));
+    return Array.from(root.children)
+                .filter(c => c.localName === primary)
+                .map(c => flattenElem(c, ''));
+  }
+  if (root.children.length)
+    return Array.from(root.children).map(c => flattenElem(c, ''));
+  return [flattenElem(root, '')];
+}
+
+function safeTag(s) {
+  let t = String(s).replace(/[^A-Za-z0-9_\-.]/g, '_');
+  if (/^\d/.test(t)) t = '_' + t;
+  return t || 'field';
+}
+function escXml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function rowsToXML(rows, rootName, rowName) {
+  rootName = rootName || 'Root'; rowName = rowName || 'Row';
+  if (!rows.length) return `<?xml version="1.0" encoding="UTF-8"?>\n<${rootName}/>`;
+  const ind = n => '  '.repeat(n);
+  const lines = ['<?xml version="1.0" encoding="UTF-8"?>', `<${rootName}>`];
+  for (const row of rows) {
+    lines.push(`${ind(1)}<${rowName}>`);
+    for (const [k, v] of Object.entries(row))
+      lines.push(`${ind(2)}<${safeTag(k)}>${escXml(v)}</${safeTag(k)}>`);
+    lines.push(`${ind(1)}</${rowName}>`);
+  }
+  lines.push(`</${rootName}>`);
+  return lines.join('\n');
+}
+
+// ════════════════════════════════════════════════════════ MASTER CONVERT ═════
+
+function convert(inputText, inFmt, outFmt, inDelim, outDelim, xmlRoot, xmlRow) {
+  let rows;
+  if      (inFmt === 'csv')  rows = parseCSV(inputText, inDelim);
+  else if (inFmt === 'json') rows = parseJSON(inputText);
+  else if (inFmt === 'xml')  rows = parseXML(inputText);
+  else throw new Error('Unknown input format: ' + inFmt);
+
+  let out;
+  if      (outFmt === 'csv')  out = rowsToCSV(rows, outDelim);
+  else if (outFmt === 'json') out = rowsToJSON(rows);
+  else if (outFmt === 'xml')  out = rowsToXML(rows, xmlRoot, xmlRow);
+  else throw new Error('Unknown output format: ' + outFmt);
+
+  return { out, count: rows.length };
+}
+
+// ════════════════════════════════════════════════════════ STATE ══════════════
+
+let detectedFmt   = null;
+let detectedDelim = ',';
+
+// ════════════════════════════════════════════════════════ UI HELPERS ══════════
+
+function setStatus(msg) { document.getElementById('statusbar').textContent = msg; }
+
+function toast(msg, type, dur) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.className = 'toast', dur || 2400);
+}
+
+function setFmtBadge(fmt) {
+  const b = document.getElementById('fmtBadge');
+  b.className = 'fmt-badge' + (fmt ? ' ' + fmt : '');
+  b.textContent = fmt ? fmt.toUpperCase() : 'paste or load a file';
+}
+
+function updateDetectLbl(override) {
+  const lbl = document.getElementById('detectLbl');
+  if (!detectedFmt) { lbl.textContent = ''; lbl.className = 'detect-lbl'; return; }
+  let txt = '';
+  if (detectedFmt === 'csv') {
+    txt = `Detected: CSV  •  delimiter: ${delimLabel(detectedDelim)}` +
+          (override ? '  (manual override)' : '');
+  } else {
+    txt = `Detected: ${detectedFmt.toUpperCase()}`;
+  }
+  lbl.textContent = txt;
+  lbl.className = 'detect-lbl ok';
+}
+
+const DELIM_LABELS = {
+  ',':'\t', '\t':'Tab', ';':'Semicolon  ( ; )', '|':'Pipe  ( | )',
+  '~':'Tilde  ( ~ )', '^':'Caret  ( ^ )', '#':'Hash  ( # )', ':':'Colon  ( : )'
+};
+// Fix: comma label
+DELIM_LABELS[','] = 'Comma  ( , )';
+
+function delimLabel(ch) {
+  return DELIM_LABELS[ch] || `Custom  ( ${ch} )`;
+}
+
+function getOutFmt() {
+  return document.querySelector('input[name="outFmt"]:checked').value;
+}
+
+function getInDelim() {
+  const sel = document.getElementById('inDelimSel').value;
+  if (sel === 'auto') return null;
+  if (sel === 'custom') {
+    const v = document.getElementById('inDelimCustom').value;
+    return v.length === 1 ? v : null;
+  }
+  return sel;
+}
+
+function getOutDelim() {
+  const sel = document.getElementById('outDelimSel');
+  if (!sel) return ',';
+  const v = sel.value;
+  if (v === 'custom') {
+    const c = document.getElementById('outDelimCustom').value;
+    return c.length === 1 ? c : ',';
+  }
+  return v;
+}
+
+function getXmlRoot() { const e = document.getElementById('xmlRoot'); return e ? e.value.trim() || 'Root' : 'Root'; }
+function getXmlRow()  { const e = document.getElementById('xmlRow');  return e ? e.value.trim() || 'Row'  : 'Row';  }
+
+// ════════════════════════════════════════════════════════ OPTIONS STRIP ═══════
+
+function buildOpts() {
+  const strip = document.getElementById('optsStrip');
+  const fmt   = getOutFmt();
+
+  if (fmt === 'xml') {
+    strip.innerHTML = `
+      <label for="xmlRoot">Root element:</label>
+      <input type="text" id="xmlRoot" class="short" value="Root" placeholder="Root">
+      <label for="xmlRow" style="margin-left:6px">Row element:</label>
+      <input type="text" id="xmlRow"  class="short" value="Row"  placeholder="Row">`;
+
+  } else if (fmt === 'csv') {
+    strip.innerHTML = `
+      <label for="outDelimSel">Output delimiter:</label>
+      <select id="outDelimSel" class="wide" onchange="toggleOutCustom()">
+        <option value=",">Comma  ( , )</option>
+        <option value="&#9;">Tab</option>
+        <option value=";">Semicolon  ( ; )</option>
+        <option value="|">Pipe  ( | )</option>
+        <option value="~">Tilde  ( ~ )</option>
+        <option value="^">Caret  ( ^ )</option>
+        <option value="#">Hash  ( # )</option>
+        <option value=":">Colon  ( : )</option>
+        <option value="custom">Custom…</option>
+      </select>
+      <input type="text" id="outDelimCustom" class="xshort"
+             placeholder="char" maxlength="1" style="display:none">`;
+
+  } else {
+    strip.innerHTML = `<span style="font-size:11.5px;color:var(--txt-l)">No additional options.</span>`;
+  }
+}
+
+function toggleOutCustom() {
+  const sel = document.getElementById('outDelimSel');
+  const cu  = document.getElementById('outDelimCustom');
+  if (sel && cu) cu.style.display = sel.value === 'custom' ? 'inline-block' : 'none';
+}
+
+function onInDelimChange() {
+  const sel = document.getElementById('inDelimSel');
+  const cu  = document.getElementById('inDelimCustom');
+  cu.style.display = sel.value === 'custom' ? 'inline-block' : 'none';
+}
+
+// ════════════════════════════════════════════════════════ FILE I/O ════════════
+
+function loadFile() { document.getElementById('fileInput').click(); }
+
+function onFileChosen(input) {
+  const file = input.files[0];
+  if (!file) return;
+  readFile(file);
+  input.value = '';
+}
+
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const content = e.target.result;
+    document.getElementById('inText').value = content;
+    const ext    = file.name.split('.').pop().toLowerCase();
+    const extFmt = ({ xml:'xml', json:'json', csv:'csv' })[ext] || null;
+    const override = getInDelim();
+    if (override) {
+      detectedFmt = 'csv'; detectedDelim = override;
+    } else {
+      detectedFmt   = extFmt || detectFormat(content);
+      detectedDelim = detectedFmt === 'csv' ? detectDelimiter(content) : ',';
+    }
+    setFmtBadge(detectedFmt);
+    updateDetectLbl(!!override);
+    const lines = content.split('\n').length;
+    setStatus(`Loaded: ${file.name}  (${lines.toLocaleString()} lines)`);
+  };
+  reader.readAsText(file);
+}
+
+// ════════════════════════════════════════════════════════ DRAG & DROP ═════════
+
+const inputPanel = document.getElementById('inputPanel');
+
+inputPanel.addEventListener('dragover', e => {
+  e.preventDefault(); inputPanel.classList.add('drag-over');
+});
+inputPanel.addEventListener('dragleave', () => inputPanel.classList.remove('drag-over'));
+inputPanel.addEventListener('drop', e => {
+  e.preventDefault(); inputPanel.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) readFile(file);
+});
+
+// ════════════════════════════════════════════════════════ CONVERT ═════════════
+
+function doConvert() {
+  const raw = document.getElementById('inText').value.trim();
+  if (!raw) { toast('⚠ Paste data or load a file first.'); return; }
+
+  const override = getInDelim();
+  if (override) {
+    detectedFmt = 'csv'; detectedDelim = override;
+  } else {
+    detectedFmt = detectFormat(raw);
+    if (detectedFmt === 'csv') detectedDelim = detectDelimiter(raw);
+  }
+
+  setFmtBadge(detectedFmt);
+  updateDetectLbl(!!override);
+
+  if (!detectedFmt) {
+    document.getElementById('detectLbl').textContent = '⚠ Could not detect format';
+    document.getElementById('detectLbl').className = 'detect-lbl warn';
+    toast('⚠ Could not detect format — try setting the Input delimiter manually.', 'err', 4000);
+    setStatus('⚠ Could not detect input format.');
+    return;
+  }
+
+  const outFmt = getOutFmt();
+  try {
+    const { out, count } = convert(
+      raw, detectedFmt, outFmt,
+      detectedDelim, getOutDelim(),
+      getXmlRoot(), getXmlRow()
+    );
+    document.getElementById('outText').value = out;
+    document.getElementById('rowBadge').textContent =
+      `✓ ${count.toLocaleString()} record${count !== 1 ? 's' : ''}`;
+    setStatus(
+      `Converted  ${detectedFmt.toUpperCase()} → ${outFmt.toUpperCase()}  •  ` +
+      `${count.toLocaleString()} records  •  ${out.length.toLocaleString()} chars`
+    );
+    toast(`✓ ${detectedFmt.toUpperCase()} → ${outFmt.toUpperCase()}  (${count.toLocaleString()} records)`, 'ok');
+  } catch (err) {
+    document.getElementById('rowBadge').textContent = '';
+    toast('✗ ' + err.message, 'err', 5000);
+    setStatus('✗ ' + err.message);
+  }
+}
+
+// ════════════════════════════════════════════════════════ COPY / SAVE ═════════
+
+function copyOutput() {
+  const txt = document.getElementById('outText').value.trim();
+  if (!txt || txt.startsWith('←')) { toast('Nothing to copy — run a conversion first.'); return; }
+  navigator.clipboard.writeText(txt)
+    .then(() => toast('✓ Copied to clipboard!', 'ok'))
+    .catch(() => toast('⚠ Copy failed — try selecting and copying manually.', 'err'));
+}
+
+function saveOutput() {
+  const txt = document.getElementById('outText').value.trim();
+  if (!txt || txt.startsWith('←')) { toast('Nothing to save — run a conversion first.'); return; }
+  const fmt  = getOutFmt();
+  const ext  = { xml:'.xml', json:'.json', csv:'.csv' }[fmt] || '.txt';
+  const mime = { xml:'application/xml', json:'application/json', csv:'text/csv' }[fmt] || 'text/plain';
+  const blob = new Blob([txt], { type: mime });
+  const a    = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(blob),
+    download: 'converted' + ext
+  });
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('✓ File downloaded!', 'ok');
+}
+
+// ════════════════════════════════════════════════════════ CLEAR ═══════════════
+
+function clearAll() {
+  document.getElementById('inText').value  = '';
+  document.getElementById('outText').value = '';
+  document.getElementById('rowBadge').textContent = '';
+  document.getElementById('detectLbl').textContent = '';
+  document.getElementById('detectLbl').className = 'detect-lbl';
+  detectedFmt = null; detectedDelim = ',';
+  setFmtBadge(null);
+  setStatus('Cleared.');
+}
+
+// ════════════════════════════════════════════════════════ INIT ════════════════
+buildOpts();
+</script>
+</body>
+</html>
