@@ -1,0 +1,10 @@
+-----------------------------------------------------------------------------------------------------------------------
+Read me Added By Ujwal Reddy Dyasani on Mar 9th 2026
+
+XSLT Generator
+
+The XSLT Generator takes an XML file as input and automatically builds a ready-to-use XSLT 1.0 stylesheet from it. It parses the XML structure, detects all fields and their XPath locations, identifies whether values are strings, numbers, or dates, and presents them in an interactive table where you can check or uncheck exactly which fields to include in the output. Namespace support is built in — it scans the raw XML for all xmlns declarations and automatically includes the correct namespace bindings in the generated stylesheet, handling both prefixed and default namespaces.
+
+The tool supports two output modes: a flat field-by-field extraction, and a for-each loop mode that iterates over repeating record elements. The generated XSLT appears live in the right panel and updates instantly as you change selections or switch modes. Fields with XPath expressions (relative paths, attributes, nested elements) are marked with a small fx indicator so you can see at a glance which ones have non-trivial paths. The finished stylesheet can be downloaded as a .xslt file named after the root element of your XML.
+
+-----------------------------------------------------------------------------------------------------------------------

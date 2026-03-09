@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tools by Ujwal – CSV / Text File Compare Tool</title>
+<style>
+/* ─── reset & base ─────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:14px;color:#1E293B;overflow:hidden}
+button{font-family:inherit;cursor:pointer;border:none;outline:none}
+input,select,textarea{font-family:inherit}
+
+/* ─── layout ────────────────────────────────────────────────────────────── */
+body{display:flex;flex-direction:column;background:#F4F6F9}
+#banner{background:#2563B0;height:54px;display:flex;align-items:center;padding:0 20px;flex-shrink:0}
+#banner-sub{height:3px;background:#1D4ED8;flex-shrink:0}
+#content{flex:1;overflow-y:auto;overflow-x:hidden;padding:18px 20px 28px}
+#statusbar{height:26px;background:#1E293B;color:#94A3B8;font-size:11px;display:flex;align-items:center;padding:0 14px;flex-shrink:0;gap:8px}
+
+/* ─── banner ────────────────────────────────────────────────────────────── */
+.banner-brand{color:#BFDBFE;font-size:11px;font-weight:700;margin-right:4px}
+.banner-dot{color:#BFDBFE;margin:0 5px}
+.banner-title{color:#fff;font-size:15px;font-weight:700}
+
+/* ─── toast ─────────────────────────────────────────────────────────────── */
+#toast-wrap{position:fixed;top:68px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{padding:9px 16px;border-radius:6px;font-size:12.5px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;transform:translateX(24px);transition:opacity .22s,transform .22s;max-width:340px;line-height:1.3}
+.toast.show{opacity:1;transform:translateX(0)}
+.toast.ok{background:#F0FDF4;color:#166534;border-left:4px solid #16A34A}
+.toast.err{background:#FEF2F2;color:#991B1B;border-left:4px solid #DC2626}
+
+/* ─── card ───────────────────────────────────────────────────────────────── */
+.wrap{max-width:960px;margin:0 auto}
+.card{background:#fff;border:1px solid #DDE3EC;border-radius:8px;box-shadow:2px 3px 0 #C8D0DC;padding:14px 16px;margin-bottom:14px}
+.card-label{font-size:11px;font-weight:700;color:#64748B;letter-spacing:.06em;text-transform:uppercase;margin-bottom:9px}
+
+/* ─── file drop zones ────────────────────────────────────────────────────── */
+.file-row{display:flex;gap:10px;align-items:center}
+.drop-zone{flex:1;border:2px dashed #CBD5E1;border-radius:6px;padding:10px 14px;background:#F8FAFC;cursor:pointer;transition:border-color .2s,background .2s;position:relative;min-height:44px;display:flex;align-items:center}
+.drop-zone:hover,.drop-zone.drag-over{border-color:#2563B0;background:#EFF6FF}
+.drop-zone.loaded{border-color:#16A34A;background:#F0FDF4;border-style:solid}
+.drop-zone .dz-hint{color:#94A3B8;font-size:12px;user-select:none;pointer-events:none}
+.drop-zone .dz-name{color:#1E293B;font-size:13px;font-weight:600;pointer-events:none}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+
+/* ─── buttons ────────────────────────────────────────────────────────────── */
+.btn{border-radius:5px;padding:7px 14px;font-size:12px;font-weight:600;background:#E8EEF7;color:#1E293B;transition:background .15s;box-shadow:1px 1px 0 #C8D0DC;white-space:nowrap}
+.btn:hover{background:#D1DCF0}
+.btn-sm{padding:4px 10px;font-size:11.5px}
+.btn-danger{color:#DC2626;background:#FEF2F2;box-shadow:1px 1px 0 #FECACA}
+.btn-danger:hover{background:#FEE2E2}
+.btn-primary{background:#2563B0;color:#fff;font-size:14px;font-weight:700;padding:12px 50px;border-radius:7px;box-shadow:0 3px 0 #1A3F8F;transition:background .15s,box-shadow .15s,transform .1s;letter-spacing:.03em}
+.btn-primary:hover{background:#1D4ED8}
+.btn-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #1A3F8F}
+.btn-dl{background:#2563B0;color:#fff;font-size:12px;font-weight:600;padding:7px 16px;border-radius:5px;box-shadow:1px 2px 0 #1A3F8F;transition:background .15s;white-space:nowrap}
+.btn-dl:hover{background:#1D4ED8}
+.btn-dl-alt{background:#475569;box-shadow:1px 2px 0 #334155}
+.btn-dl-alt:hover{background:#334155}
+
+/* ─── format card – radio row ────────────────────────────────────────────── */
+.radio-row{display:flex;gap:28px;margin-bottom:10px}
+.radio-row label{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500}
+.radio-row input[type=radio]{accent-color:#2563B0;width:15px;height:15px;flex-shrink:0}
+.sep{height:1px;background:#E2E8F0;margin:8px 0}
+
+/* ─── delimited panel ────────────────────────────────────────────────────── */
+#delimPanel{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dlabel{font-size:11px;font-weight:700;color:#64748B;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.delim-inp{width:46px;height:34px;text-align:center;font-size:17px;font-weight:700;font-family:Consolas,monospace;border:1.5px solid #CBD5E1;border-radius:5px;background:#F8FAFC;color:#1E293B;outline:none;transition:border-color .15s}
+.delim-inp:focus{border-color:#2563B0}
+.vsep{width:1px;height:26px;background:#E2E8F0;margin:0 2px}
+.preset-bar{display:flex;gap:4px;flex-wrap:wrap}
+.pst{font-size:11px;padding:3px 9px;background:#F1F5FB;border:1px solid #CBD5E1;border-radius:4px;font-weight:600;color:#475569;transition:background .12s,color .12s,border-color .12s}
+.pst:hover{background:#EFF6FF;color:#2563B0;border-color:#93C5FD}
+.pst.active{background:#2563B0;color:#fff;border-color:#2563B0}
+
+/* ─── fixed-width panel ──────────────────────────────────────────────────── */
+#fwPanel{display:none}
+.fw-toprow{display:flex;justify-content:flex-end;margin-bottom:6px}
+.fw-hdr{display:grid;grid-template-columns:36px 1fr 120px 40px;background:#E2E8F4;border:1px solid #CBD5E1;border-bottom:none;border-radius:5px 5px 0 0;padding:0}
+.fw-hdr-cell{font-size:10.5px;font-weight:700;color:#64748B;padding:5px 7px;letter-spacing:.04em;text-transform:uppercase}
+.fw-body{border:1px solid #CBD5E1;border-radius:0 0 5px 5px;background:#F8FAFC;max-height:150px;overflow-y:auto}
+.fw-row{display:grid;grid-template-columns:36px 1fr 120px 40px;align-items:center;border-bottom:1px solid #EEF2F8}
+.fw-row:last-child{border-bottom:none}
+.fw-row:nth-child(even){background:#F1F5FB}
+.fw-num{font-size:11px;color:#94A3B8;text-align:center;font-weight:600;padding:0 4px}
+.fw-inp{width:100%;border:1px solid #CBD5E1;border-radius:4px;padding:5px 6px;font-size:12px;background:transparent;outline:none;transition:border-color .15s;color:#1E293B}
+.fw-inp:focus{border-color:#2563B0;background:#fff}
+.fw-cell{padding:3px 5px}
+.fw-bot{margin-top:8px;padding-top:8px;border-top:1px solid #E2E8F0;display:flex;align-items:center;gap:8px}
+
+/* ─── key fields ─────────────────────────────────────────────────────────── */
+#cbWrap{background:#F8FAFC;border:1px solid #CBD5E1;border-radius:5px;padding:10px 12px;min-height:54px;max-height:135px;overflow-y:auto}
+.cb-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.cb-item label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;padding:4px 6px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb-item label:hover{background:#EFF6FF;color:#2563B0}
+.cb-item input[type=checkbox]{accent-color:#2563B0;width:13px;height:13px;flex-shrink:0}
+.cb-hint{color:#94A3B8;font-size:12px;font-style:italic;padding:6px 4px}
+.fields-row{display:flex;align-items:center;gap:8px;margin-top:9px}
+
+/* ─── compare button row ─────────────────────────────────────────────────── */
+.cmp-row{display:flex;justify-content:center;margin:4px 0 18px}
+
+/* ─── results section ────────────────────────────────────────────────────── */
+#resultsSection{display:none}
+.summary-badges{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.badge{padding:6px 16px;border-radius:5px;font-size:13px;font-weight:700;border-left:4px solid}
+.badge-add{background:#F0FDF4;color:#166534;border-color:#16A34A}
+.badge-del{background:#FEF2F2;color:#991B1B;border-color:#DC2626}
+.badge-upd{background:#FFFBEB;color:#92400E;border-color:#D97706}
+.badge-ident{background:#EFF6FF;color:#1D4ED8;border-color:#2563B0}
+.dl-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.legend{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.leg{padding:4px 11px;font-size:11px;font-weight:700;border-radius:4px}
+
+/* ─── results table ──────────────────────────────────────────────────────── */
+.table-scroll{overflow:auto;max-height:450px;border:1px solid #DDE3EC;border-radius:7px}
+.rtbl{border-collapse:collapse;width:100%;font-size:12px;min-width:400px}
+.rtbl th{background:#1F3864;color:#fff;font-weight:700;padding:7px 10px;text-align:left;position:sticky;top:0;z-index:10;white-space:nowrap;border-right:1px solid #2E4E8A}
+.rtbl td{padding:5px 8px;border-bottom:1px solid rgba(0,0,0,.06);border-right:1px solid rgba(0,0,0,.06);vertical-align:top}
+.row-add td{background:#C6EFCE;color:#276221}
+.row-del td{background:#FFC7CE;color:#9C0006}
+.row-upd td{background:#FFEB9C;color:#7F6000}
+.cell-chg{background:#F4B942 !important;color:#843C00 !important;font-weight:700}
+.old-v{display:block;text-decoration:line-through;color:#9C0006;opacity:.85;font-weight:400}
+.new-v{display:block;font-weight:700;color:#166534}
+.bold-td{font-weight:700}
+.ident-msg{padding:20px;text-align:center;color:#166534;font-weight:700;background:#F0FDF4;font-size:14px}
+
+/* ─── log ────────────────────────────────────────────────────────────────── */
+#logBox{background:#F8FAFC;border:1px solid #CBD5E1;border-radius:5px;padding:8px 10px;min-height:72px;max-height:160px;overflow-y:auto;font-family:Consolas,monospace;font-size:11.5px;line-height:1.65;white-space:pre-wrap;color:#1E293B}
+.lhdr{color:#2563B0;font-weight:700}
+.lok{color:#16A34A}
+.lerr{color:#DC2626}
+</style>
+</head>
+<body>
+
+<!-- Banner -->
+<div id="banner">
+  <span class="banner-brand">Tools by Ujwal</span>
+  <span class="banner-dot">•</span>
+  <span class="banner-title">CSV / Text File Compare Tool</span>
+</div>
+<div id="banner-sub"></div>
+
+<!-- Toasts -->
+<div id="toast-wrap"></div>
+
+<!-- Main Content -->
+<div id="content">
+<div class="wrap">
+
+  <!-- File 1 -->
+  <div class="card">
+    <div class="card-label">File 1 — Reference / Old</div>
+    <div class="file-row">
+      <div class="drop-zone" id="dz1"
+           ondragover="dzOver(event,1)" ondragleave="dzLeave(event,1)" ondrop="dzDrop(event,1)">
+        <input type="file" id="fi1" accept=".txt,.csv,.tsv" onchange="fileSelect(event,1)">
+        <span id="dz1txt" class="dz-hint">⊕&nbsp; Drag &amp; drop a file here, or click to browse</span>
+      </div>
+      <button class="btn" onclick="document.getElementById('fi1').click()">Browse…</button>
+    </div>
+  </div>
+
+  <!-- File 2 -->
+  <div class="card">
+    <div class="card-label">File 2 — New / Comparison</div>
+    <div class="file-row">
+      <div class="drop-zone" id="dz2"
+           ondragover="dzOver(event,2)" ondragleave="dzLeave(event,2)" ondrop="dzDrop(event,2)">
+        <input type="file" id="fi2" accept=".txt,.csv,.tsv" onchange="fileSelect(event,2)">
+        <span id="dz2txt" class="dz-hint">⊕&nbsp; Drag &amp; drop a file here, or click to browse</span>
+      </div>
+      <button class="btn" onclick="document.getElementById('fi2').click()">Browse…</button>
+    </div>
+  </div>
+
+  <!-- File Format -->
+  <div class="card">
+    <div class="card-label">File Format</div>
+    <div class="radio-row">
+      <label>
+        <input type="radio" name="fmt" value="delimited" checked onchange="toggleFmt()">
+        Delimited &nbsp;(CSV / TSV / custom character)
+      </label>
+      <label>
+        <input type="radio" name="fmt" value="fixed" onchange="toggleFmt()">
+        Fixed Width &nbsp;(positional columns)
+      </label>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Delimited sub-panel -->
+    <div id="delimPanel">
+      <span class="dlabel">Delimiter</span>
+      <input class="delim-inp" id="delimInp" maxlength="2" value="~" title="Single character — use \t for Tab">
+      <div class="vsep"></div>
+      <div class="preset-bar">
+        <button class="pst" onclick="setPreset(',')">Comma ,</button>
+        <button class="pst" onclick="setPreset('\t')">⇥ Tab</button>
+        <button class="pst" onclick="setPreset('|')">Pipe |</button>
+        <button class="pst" id="pst_tilde" onclick="setPreset('~')">Tilde ~</button>
+        <button class="pst" onclick="setPreset(';')">Semicolon ;</button>
+        <button class="pst" onclick="setPreset('^')">Caret ^</button>
+        <button class="pst" onclick="setPreset('#')">Hash #</button>
+        <button class="pst" onclick="setPreset(':')">Colon :</button>
+      </div>
+      <div class="vsep"></div>
+      <button class="btn btn-sm" onclick="populateFields()">⟳&nbsp; Populate Field Names</button>
+      <button class="btn btn-sm" onclick="setAll(true)">✓ All</button>
+      <button class="btn btn-sm" onclick="setAll(false)">✗ None</button>
+    </div>
+
+    <!-- Fixed-width sub-panel -->
+    <div id="fwPanel">
+      <div class="fw-toprow">
+        <button class="btn btn-sm" onclick="addFWRow()">+ Add Column</button>
+      </div>
+      <div class="fw-hdr">
+        <div class="fw-hdr-cell">#</div>
+        <div class="fw-hdr-cell">Column Name</div>
+        <div class="fw-hdr-cell">Width (chars)</div>
+        <div class="fw-hdr-cell"></div>
+      </div>
+      <div class="fw-body" id="fwBody">
+        <div style="padding:12px;color:#94A3B8;font-size:12px;font-style:italic">Click "+ Add Column" to define columns</div>
+      </div>
+      <div class="fw-bot">
+        <button class="btn btn-sm" onclick="populateFields()">⟳&nbsp; Populate Field Names</button>
+        <button class="btn btn-sm" onclick="setAll(true)">✓ All</button>
+        <button class="btn btn-sm" onclick="setAll(false)">✗ None</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Key Fields -->
+  <div class="card">
+    <div class="card-label">Key Fields — ☑ Checked fields are used as the comparison key</div>
+    <div id="cbWrap"><div class="cb-hint">← Click "Populate Field Names" to load columns</div></div>
+  </div>
+
+  <!-- Compare button -->
+  <div class="cmp-row">
+    <button class="btn-primary" onclick="runComparison()">▶&nbsp;&nbsp;Run Comparison</button>
+  </div>
+
+  <!-- Results section (hidden until first compare) -->
+  <div id="resultsSection">
+    <div class="card">
+      <div class="card-label">Comparison Results</div>
+      <div id="summaryBadges" class="summary-badges"></div>
+      <div class="dl-row" id="dlRow" style="display:none">
+        <button class="btn-dl" onclick="downloadExcel()">⬇&nbsp; Download Excel Report (.xlsx)</button>
+        <button class="btn-dl btn-dl-alt" onclick="downloadHTMLRpt()">⬇&nbsp; Download HTML Report</button>
+      </div>
+      <div class="legend">
+        <span class="leg" style="background:#C6EFCE;color:#276221">Added Row</span>
+        <span class="leg" style="background:#FFC7CE;color:#9C0006">Deleted Row</span>
+        <span class="leg" style="background:#FFEB9C;color:#7F6000">Updated Row</span>
+        <span class="leg" style="background:#F4B942;color:#843C00">Changed Cell</span>
+        <span class="leg" style="background:#1F3864;color:#fff">Header</span>
+      </div>
+      <div class="table-scroll" id="tableWrap"></div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="card">
+    <div class="card-label">Log</div>
+    <div id="logBox"></div>
+  </div>
+
+</div><!-- wrap -->
+</div><!-- content -->
+
+<!-- Status bar -->
+<div id="statusbar">
+  <span>●</span>
+  <span id="statusTxt">Ready</span>
+</div>
+
+<script>
+// ─── state ────────────────────────────────────────────────────────────────
+var f1text = null, f2text = null;
+var f1name = '', f2name = '';
+var fwCounter = 0;
+var fwRows = [];        // [{id, nameEl, widthEl}]
+var lastResult = null;  // saved for downloads
+
+// ─── delimiter helpers ────────────────────────────────────────────────────
+function getDelim() {
+  var v = document.getElementById('delimInp').value;
+  if (v === '\\t' || v === '\t') return '\t';
+  return v.length ? v[0] : ',';
+}
+
+function setPreset(ch) {
+  var inp = document.getElementById('delimInp');
+  inp.value = (ch === '\t') ? '\\t' : ch;
+  var labels = {',':'Comma ,','\t':'⇥ Tab','|':'Pipe |','~':'Tilde ~',
+                ';':'Semicolon ;','^':'Caret ^','#':'Hash #',':':'Colon :'};
+  var lbl = labels[ch] || '';
+  document.querySelectorAll('.pst').forEach(function(b) {
+    b.classList.toggle('active', b.textContent.trim() === lbl);
+  });
+}
+
+// ─── format toggle ────────────────────────────────────────────────────────
+function toggleFmt() {
+  var mode = document.querySelector('input[name="fmt"]:checked').value;
+  document.getElementById('delimPanel').style.display = (mode === 'delimited') ? 'flex' : 'none';
+  document.getElementById('fwPanel').style.display    = (mode === 'fixed')     ? 'block' : 'none';
+}
+
+// ─── fixed-width row management ───────────────────────────────────────────
+function addFWRow(name, width) {
+  var id = ++fwCounter;
+  var body = document.getElementById('fwBody');
+  if (fwRows.length === 0) body.innerHTML = '';
+  var row = document.createElement('div');
+  row.className = 'fw-row';
+  row.id = 'fwr' + id;
+  row.innerHTML =
+    '<div class="fw-num fw-cell"></div>' +
+    '<div class="fw-cell"><input class="fw-inp" id="fwn' + id + '" placeholder="Column name" value="' + esc(name || '') + '"></div>' +
+    '<div class="fw-cell"><input class="fw-inp" id="fww' + id + '" placeholder="e.g. 10" type="number" min="1" value="' + (width || '') + '" style="width:80px"></div>' +
+    '<div class="fw-cell" style="text-align:center"><button class="btn btn-sm btn-danger" onclick="delFWRow(' + id + ')" style="padding:3px 7px;font-size:12px">✕</button></div>';
+  body.appendChild(row);
+  var info = {
+    id: id,
+    nameEl:  row.querySelector('#fwn' + id),
+    widthEl: row.querySelector('#fww' + id)
+  };
+  fwRows.push(info);
+  renumberFW();
+}
+
+function delFWRow(id) {
+  fwRows = fwRows.filter(function(r) { return r.id !== id; });
+  var el = document.getElementById('fwr' + id);
+  if (el) el.remove();
+  if (fwRows.length === 0) {
+    document.getElementById('fwBody').innerHTML =
+      '<div style="padding:12px;color:#94A3B8;font-size:12px;font-style:italic">Click "+ Add Column" to define columns</div>';
+  }
+  renumberFW();
+}
+
+function renumberFW() {
+  fwRows.forEach(function(r, i) {
+    var el = document.querySelector('#fwr' + r.id + ' .fw-num');
+    if (el) el.textContent = i + 1;
+  });
+}
+
+function getFWDefs() {
+  return fwRows
+    .map(function(r) { return {name: r.nameEl.value.trim(), width: parseInt(r.widthEl.value) || 0}; })
+    .filter(function(r) { return r.name && r.width > 0; });
+}
+
+// ─── drag & drop ──────────────────────────────────────────────────────────
+function dzOver(e, slot) {
+  e.preventDefault();
+  document.getElementById('dz' + slot).classList.add('drag-over');
+}
+function dzLeave(e, slot) {
+  document.getElementById('dz' + slot).classList.remove('drag-over');
+}
+function dzDrop(e, slot) {
+  e.preventDefault();
+  document.getElementById('dz' + slot).classList.remove('drag-over');
+  var file = e.dataTransfer.files[0];
+  if (file) loadFile(file, slot);
+}
+function fileSelect(e, slot) {
+  var file = e.target.files[0];
+  if (file) loadFile(file, slot);
+}
+
+function loadFile(file, slot) {
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    var text = ev.target.result;
+    if (slot === 1) { f1text = text; f1name = file.name; }
+    else            { f2text = text; f2name = file.name; }
+    var dz   = document.getElementById('dz' + slot);
+    var span = document.getElementById('dz' + slot + 'txt');
+    dz.classList.remove('drag-over');
+    dz.classList.add('loaded');
+    span.className = 'dz-name';
+    span.textContent = '\uD83D\uDCC4 ' + file.name;
+    var lines = text.split('\n').length;
+    var kb = (file.size / 1024).toFixed(1);
+    log('File ' + slot + ' loaded: ' + file.name + '  (' + lines + ' lines, ' + kb + ' KB)', 'lhdr');
+    setStatus('File ' + slot + ' loaded: ' + file.name);
+  };
+  reader.onerror = function() { log('Failed to read file', 'lerr'); toast('File read failed', true); };
+  reader.readAsText(file, 'utf-8');
+}
+
+// ─── CSV parsing ──────────────────────────────────────────────────────────
+function csvSplit(line, delim) {
+  var parts = [], cur = '', inQ = false;
+  for (var i = 0; i < line.length; i++) {
+    var ch = line[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (i + 1 < line.length && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = false;
+      } else { cur += ch; }
+    } else {
+      if (ch === '"') { inQ = true; }
+      else if (ch === delim) { parts.push(cur); cur = ''; }
+      else { cur += ch; }
+    }
+  }
+  parts.push(cur);
+  return parts;
+}
+
+function parseDelimited(text, delim) {
+  var lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  var nonEmpty = lines.filter(function(l) { return l.trim().length > 0; });
+  if (!nonEmpty.length) return {headers: [], rows: []};
+  var headers = csvSplit(nonEmpty[0], delim).map(function(h) { return h.trim(); });
+  var rows = [];
+  for (var i = 1; i < nonEmpty.length; i++) {
+    var cells = csvSplit(nonEmpty[i], delim);
+    var row = {}, hasData = false;
+    for (var j = 0; j < headers.length; j++) {
+      var v = (j < cells.length) ? cells[j] : '';
+      row[headers[j]] = v;
+      if (v.trim()) hasData = true;
+    }
+    if (hasData) rows.push(row);
+  }
+  return {headers: headers, rows: rows};
+}
+
+function parseFixedWidth(text, colDefs) {
+  var lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  var headers = colDefs.map(function(c) { return c.name; });
+  var rows = [];
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    if (!line.trim()) continue;
+    var row = {}, pos = 0, hasData = false;
+    for (var j = 0; j < colDefs.length; j++) {
+      var v = line.substring(pos, pos + colDefs[j].width).trim();
+      row[colDefs[j].name] = v;
+      if (v) hasData = true;
+      pos += colDefs[j].width;
+    }
+    if (hasData) rows.push(row);
+  }
+  return {headers: headers, rows: rows};
+}
+
+// ─── populate checkboxes ──────────────────────────────────────────────────
+function populateFields() {
+  var mode = document.querySelector('input[name="fmt"]:checked').value;
+  var headers = [];
+  if (mode === 'delimited') {
+    if (!f1text) { toast('Please load File 1 first', true); return; }
+    var delim = getDelim();
+    var parsed = parseDelimited(f1text, delim);
+    if (!parsed.headers.length) { toast('No headers found in File 1', true); return; }
+    headers = parsed.headers;
+  } else {
+    var defs = getFWDefs();
+    if (!defs.length) { toast('Please add column definitions first', true); return; }
+    headers = defs.map(function(d) { return d.name; });
+  }
+  var container = document.getElementById('cbWrap');
+  container.innerHTML = '';
+  var grid = document.createElement('div');
+  grid.className = 'cb-grid';
+  headers.forEach(function(h, i) {
+    var item = document.createElement('div');
+    item.className = 'cb-item';
+    item.innerHTML = '<label title="' + esc(h) + '"><input type="checkbox" class="cbx" value="' + esc(h) + '"> ' + esc(h) + '</label>';
+    grid.appendChild(item);
+  });
+  container.appendChild(grid);
+  log('Fields loaded: ' + headers.join(', '), 'lhdr');
+  setStatus(headers.length + ' fields loaded');
+  toast(headers.length + ' fields loaded');
+}
+
+function setAll(val) {
+  document.querySelectorAll('#cbWrap .cbx').forEach(function(cb) { cb.checked = val; });
+}
+
+function getKeys() {
+  return Array.from(document.querySelectorAll('#cbWrap .cbx:checked')).map(function(cb) { return cb.value; });
+}
+
+// ─── comparison engine ────────────────────────────────────────────────────
+function makeKey(row, keys) {
+  return keys.map(function(k) { return (row[k] || '').trim(); }).join('\x00');
+}
+
+function compareFiles(rows1, h1, rows2, h2, keys) {
+  var allHeaders = h1.slice();
+  h2.forEach(function(h) { if (allHeaders.indexOf(h) < 0) allHeaders.push(h); });
+
+  var dict1 = {}, dict2 = {};
+  rows1.forEach(function(r) { dict1[makeKey(r, keys)] = r; });
+  rows2.forEach(function(r) { dict2[makeKey(r, keys)] = r; });
+
+  var k1 = Object.keys(dict1);
+  var k2 = Object.keys(dict2);
+  var s1 = {}, s2 = {};
+  k1.forEach(function(k) { s1[k] = true; });
+  k2.forEach(function(k) { s2[k] = true; });
+
+  var added   = k2.filter(function(k) { return !s1[k]; }).sort().map(function(k) { return dict2[k]; });
+  var deleted = k1.filter(function(k) { return !s2[k]; }).sort().map(function(k) { return dict1[k]; });
+  var updated = k1.filter(function(k) {
+    if (!s2[k]) return false;
+    return allHeaders.some(function(h) {
+      return (dict1[k][h] || '').trim() !== (dict2[k][h] || '').trim();
+    });
+  }).sort().map(function(k) { return {row1: dict1[k], row2: dict2[k]}; });
+
+  return {allHeaders: allHeaders, added: added, deleted: deleted, updated: updated};
+}
+
+// ─── run comparison ───────────────────────────────────────────────────────
+function runComparison() {
+  clearLog();
+  var mode = document.querySelector('input[name="fmt"]:checked').value;
+  if (!f1text) { toast('Please load File 1', true); return; }
+  if (!f2text) { toast('Please load File 2', true); return; }
+  var keys = getKeys();
+  if (!keys.length) { toast('Populate fields and check at least one key field', true); return; }
+
+  try {
+    setStatus('Comparing\u2026');
+    var h1, rows1, h2, rows2;
+
+    if (mode === 'delimited') {
+      var delim = getDelim();
+      log('Mode: Delimited  (delimiter=\'' + (delim === '\t' ? '\\t' : delim) + '\')', 'lhdr');
+      log('Reading File 1: ' + f1name);
+      var p1 = parseDelimited(f1text, delim);
+      h1 = p1.headers; rows1 = p1.rows;
+      log('  \u2192 ' + rows1.length + ' rows \u00B7 ' + h1.length + ' columns');
+      log('Reading File 2: ' + f2name);
+      var p2 = parseDelimited(f2text, delim);
+      h2 = p2.headers; rows2 = p2.rows;
+      log('  \u2192 ' + rows2.length + ' rows \u00B7 ' + h2.length + ' columns');
+    } else {
+      var colDefs = getFWDefs();
+      if (!colDefs.length) { toast('Please define at least one column', true); return; }
+      var totW = colDefs.reduce(function(s, c) { return s + c.width; }, 0);
+      log('Mode: Fixed Width  (' + colDefs.length + ' columns, total width=' + totW + ')', 'lhdr');
+      log('Reading File 1: ' + f1name);
+      var p1 = parseFixedWidth(f1text, colDefs);
+      h1 = p1.headers; rows1 = p1.rows;
+      log('  \u2192 ' + rows1.length + ' rows \u00B7 ' + h1.length + ' columns');
+      log('Reading File 2: ' + f2name);
+      var p2 = parseFixedWidth(f2text, colDefs);
+      h2 = p2.headers; rows2 = p2.rows;
+      log('  \u2192 ' + rows2.length + ' rows \u00B7 ' + h2.length + ' columns');
+    }
+
+    log('\nKey(s): ' + keys.join(', '), 'lhdr');
+    var result = compareFiles(rows1, h1, rows2, h2, keys);
+    log('  Added rows   : ' + result.added.length);
+    log('  Deleted rows : ' + result.deleted.length);
+    log('  Updated rows : ' + result.updated.length);
+
+    lastResult = {allHeaders: result.allHeaders, keys: keys,
+                  added: result.added, deleted: result.deleted, updated: result.updated};
+
+    renderResults(result.allHeaders, keys, result.added, result.deleted, result.updated);
+    setStatus('Done \u2014 Added: ' + result.added.length +
+              '  Deleted: ' + result.deleted.length +
+              '  Updated: ' + result.updated.length);
+    toast('Comparison complete!');
+  } catch(e) {
+    log('ERROR: ' + e.message, 'lerr');
+    toast('Error: ' + e.message, true);
+    setStatus('Error — see log');
+  }
+}
+
+// ─── render results ───────────────────────────────────────────────────────
+function keyStr(row, keys) {
+  return keys.map(function(k) { return (row[k] || '').trim(); }).join(' | ');
+}
+
+function renderResults(allHeaders, keys, added, deleted, updated) {
+  var section = document.getElementById('resultsSection');
+  section.style.display = 'block';
+  section.scrollIntoView({behavior: 'smooth', block: 'start'});
+
+  var badges = document.getElementById('summaryBadges');
+  var dlRow  = document.getElementById('dlRow');
+  var wrap   = document.getElementById('tableWrap');
+  var identical = !added.length && !deleted.length && !updated.length;
+
+  if (identical) {
+    badges.innerHTML = '<span class="badge badge-ident">\u2713 Files are identical \u2014 no differences found</span>';
+    dlRow.style.display = 'none';
+    wrap.innerHTML = '<div class="ident-msg">\u2713 No differences found. Both files are identical.</div>';
+    return;
+  }
+
+  badges.innerHTML =
+    '<span class="badge badge-add">+ Added: ' + added.length + '</span>' +
+    '<span class="badge badge-del">\u2212 Deleted: ' + deleted.length + '</span>' +
+    '<span class="badge badge-upd">\u2260 Updated: ' + updated.length + '</span>';
+  dlRow.style.display = 'flex';
+
+  // Build table
+  var tbl = document.createElement('table');
+  tbl.className = 'rtbl';
+
+  // thead
+  var thead = document.createElement('thead');
+  var thr = document.createElement('tr');
+  ['Comment', 'Key'].concat(allHeaders).forEach(function(h) {
+    var th = document.createElement('th');
+    th.textContent = h;
+    thr.appendChild(th);
+  });
+  thead.appendChild(thr);
+  tbl.appendChild(thead);
+
+  var tbody = document.createElement('tbody');
+
+  // Added
+  added.forEach(function(row) {
+    var tr = document.createElement('tr');
+    tr.className = 'row-add';
+    mkTd(tr, 'Added Row', true);
+    mkTd(tr, keyStr(row, keys), false);
+    allHeaders.forEach(function(h) { mkTd(tr, row[h] || '', false); });
+    tbody.appendChild(tr);
+  });
+
+  // Deleted
+  deleted.forEach(function(row) {
+    var tr = document.createElement('tr');
+    tr.className = 'row-del';
+    mkTd(tr, 'Deleted Row', true);
+    mkTd(tr, keyStr(row, keys), false);
+    allHeaders.forEach(function(h) { mkTd(tr, row[h] || '', false); });
+    tbody.appendChild(tr);
+  });
+
+  // Updated
+  updated.forEach(function(pair) {
+    var row1 = pair.row1, row2 = pair.row2;
+    var tr = document.createElement('tr');
+    tr.className = 'row-upd';
+    mkTd(tr, 'Updated', true);
+    mkTd(tr, keyStr(row1, keys), false);
+    allHeaders.forEach(function(h) {
+      var v1 = (row1[h] || '').trim();
+      var v2 = (row2[h] || '').trim();
+      var td = document.createElement('td');
+      if (v1 !== v2) {
+        td.className = 'cell-chg';
+        td.innerHTML = '<span class="old-v">' + esc(v1) + '</span>' +
+                       '<span class="new-v">' + esc(v2) + '</span>';
+      } else {
+        td.textContent = v1;
+      }
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+
+  tbl.appendChild(tbody);
+  wrap.innerHTML = '';
+  wrap.appendChild(tbl);
+}
+
+function mkTd(tr, txt, bold) {
+  var td = document.createElement('td');
+  td.textContent = txt;
+  if (bold) td.className = 'bold-td';
+  tr.appendChild(td);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// REAL .XLSX GENERATOR  (no external library — built-in mini-ZIP + xlsx XML)
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ─── CRC-32 ───────────────────────────────────────────────────────────────
+var _crcTbl = (function() {
+  var t = new Uint32Array(256);
+  for (var i = 0; i < 256; i++) {
+    var c = i;
+    for (var j = 0; j < 8; j++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c;
+  }
+  return t;
+})();
+function _crc32(u8) {
+  var c = 0xFFFFFFFF;
+  for (var i = 0; i < u8.length; i++) c = _crcTbl[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// ─── Mini ZIP (store — no deflate) ────────────────────────────────────────
+function _w16(v) { return [v & 0xFF, (v >> 8) & 0xFF]; }
+function _w32(v) { return [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF]; }
+function _enc(s) { return Array.from(new TextEncoder().encode(s)); }
+function _flatU8(arrays) {
+  var total = 0;
+  arrays.forEach(function(a) { total += a.length; });
+  var out = new Uint8Array(total), pos = 0;
+  arrays.forEach(function(a) { out.set(a, pos); pos += a.length; });
+  return out;
+}
+
+function _buildZip(files) {
+  // files = [{name: string, data: string|Uint8Array}]
+  var now = new Date();
+  var dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  var dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+
+  var parts = [], cds = [], offset = 0;
+
+  files.forEach(function(f) {
+    var nb = _enc(f.name);
+    var db = (typeof f.data === 'string') ? new TextEncoder().encode(f.data) : f.data;
+    var crc = _crc32(db);
+    var sz  = db.length;
+
+    var lh = [].concat(
+      [0x50, 0x4B, 0x03, 0x04],   // signature
+      _w16(20), _w16(0), _w16(0), // ver, flags, method=store
+      _w16(dt),  _w16(dd),        // mod time/date
+      _w32(crc), _w32(sz), _w32(sz),
+      _w16(nb.length), _w16(0),   // fname len, extra len
+      nb
+    );
+    var cd = [].concat(
+      [0x50, 0x4B, 0x01, 0x02],
+      _w16(20), _w16(20), _w16(0), _w16(0),
+      _w16(dt), _w16(dd),
+      _w32(crc), _w32(sz), _w32(sz),
+      _w16(nb.length), _w16(0), _w16(0),
+      _w16(0), _w16(0), _w32(0),
+      _w32(offset), nb
+    );
+    parts.push(new Uint8Array(lh));
+    parts.push(db);
+    cds.push(new Uint8Array(cd));
+    offset += lh.length + sz;
+  });
+
+  var cdBytes = _flatU8(cds);
+  var eocd = new Uint8Array([].concat(
+    [0x50, 0x4B, 0x05, 0x06],
+    _w16(0), _w16(0),
+    _w16(files.length), _w16(files.length),
+    _w32(cdBytes.length), _w32(offset),
+    _w16(0)
+  ));
+  return _flatU8(parts.concat(cds).concat([eocd]));
+}
+
+// ─── xlsx styles XML ──────────────────────────────────────────────────────
+// Style index constants (XF = cell-format index in <cellXfs>)
+//  0 default  1 branding  2 accent-line  3 banner  4 col-header
+//  5 added-comment  6 added-data  7 del-comment  8 del-data
+//  9 upd-comment  10 upd-data  11 changed-cell  12 unchanged-in-upd
+//  13 separator  14 identical-msg
+function _xlsxStyles() {
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+  '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+  '<fonts count="13">' +
+    '<font><sz val="10"/><name val="Calibri"/></font>' +                                           // 0 default
+    '<font><sz val="10"/><name val="Calibri"/><b/></font>' +                                       // 1 (unused)
+    '<font><b/><sz val="9"/><color rgb="FF2563B0"/><name val="Calibri"/></font>' +                 // 2 branding
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +                // 3 banner
+    '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +                // 4 col-header
+    '<font><sz val="10"/><color rgb="FF276221"/><name val="Calibri"/></font>' +                    // 5 add-data
+    '<font><b/><sz val="10"/><color rgb="FF276221"/><name val="Calibri"/></font>' +                // 6 add-cmt
+    '<font><sz val="10"/><color rgb="FF9C0006"/><name val="Calibri"/></font>' +                    // 7 del-data
+    '<font><b/><sz val="10"/><color rgb="FF9C0006"/><name val="Calibri"/></font>' +                // 8 del-cmt
+    '<font><sz val="10"/><color rgb="FF7F6000"/><name val="Calibri"/></font>' +                    // 9 upd-data
+    '<font><b/><sz val="10"/><color rgb="FF7F6000"/><name val="Calibri"/></font>' +                // 10 upd-cmt
+    '<font><b/><sz val="10"/><color rgb="FF843C00"/><name val="Calibri"/></font>' +                // 11 changed
+    '<font><b/><sz val="11"/><color rgb="FF276221"/><name val="Calibri"/></font>' +                // 12 ident-msg
+  '</fonts>' +
+  '<fills count="11">' +
+    '<fill><patternFill patternType="none"/></fill>' +                                             // 0 required
+    '<fill><patternFill patternType="gray125"/></fill>' +                                          // 1 required
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill>' +      // 2 branding
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF2563B0"/></patternFill></fill>' +      // 3 accent
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF2E75B6"/></patternFill></fill>' +      // 4 banner
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/></patternFill></fill>' +      // 5 col-header
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFC6EFCE"/></patternFill></fill>' +      // 6 added
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/></patternFill></fill>' +      // 7 deleted
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/></patternFill></fill>' +      // 8 updated
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF4B942"/></patternFill></fill>' +      // 9 changed
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF4F6F9"/></patternFill></fill>' +      // 10 separator
+  '</fills>' +
+  '<borders count="2">' +
+    '<border><left/><right/><top/><bottom/></border>' +
+    '<border>' +
+      '<left style="thin"><color rgb="FFD0D0D0"/></left>' +
+      '<right style="thin"><color rgb="FFD0D0D0"/></right>' +
+      '<top style="thin"><color rgb="FFD0D0D0"/></top>' +
+      '<bottom style="thin"><color rgb="FFD0D0D0"/></bottom>' +
+    '</border>' +
+  '</borders>' +
+  '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+  '<cellXfs count="15">' +
+    // 0  default
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    // 1  branding
+    '<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0"><alignment horizontal="left" vertical="center" indent="1"/></xf>' +
+    // 2  accent line
+    '<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0"/>' +
+    // 3  banner
+    '<xf numFmtId="0" fontId="3" fillId="4" borderId="0" xfId="0"><alignment horizontal="left" vertical="center" indent="1"/></xf>' +
+    // 4  col-header
+    '<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+    // 5  added-comment (bold)
+    '<xf numFmtId="0" fontId="6" fillId="6" borderId="1" xfId="0"><alignment vertical="center"/></xf>' +
+    // 6  added-data
+    '<xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0"><alignment vertical="center"/></xf>' +
+    // 7  deleted-comment (bold)
+    '<xf numFmtId="0" fontId="8" fillId="7" borderId="1" xfId="0"><alignment vertical="center"/></xf>' +
+    // 8  deleted-data
+    '<xf numFmtId="0" fontId="7" fillId="7" borderId="1" xfId="0"><alignment vertical="center"/></xf>' +
+    // 9  updated-comment (bold)
+    '<xf numFmtId="0" fontId="10" fillId="8" borderId="1" xfId="0"><alignment vertical="center"/></xf>' +
+    // 10 updated-data (unchanged cell)
+    '<xf numFmtId="0" fontId="9" fillId="8" borderId="1" xfId="0"><alignment vertical="center"/></xf>' +
+    // 11 changed cell (bold, wrap)
+    '<xf numFmtId="0" fontId="11" fillId="9" borderId="1" xfId="0"><alignment vertical="center" wrapText="1"/></xf>' +
+    // 12 unchanged-in-updated (wrap)
+    '<xf numFmtId="0" fontId="9" fillId="8" borderId="1" xfId="0"><alignment vertical="center" wrapText="1"/></xf>' +
+    // 13 separator
+    '<xf numFmtId="0" fontId="0" fillId="10" borderId="0" xfId="0"/>' +
+    // 14 identical message
+    '<xf numFmtId="0" fontId="12" fillId="6" borderId="0" xfId="0"><alignment horizontal="left" vertical="center" indent="2"/></xf>' +
+  '</cellXfs>' +
+  '</styleSheet>';
+}
+
+// ─── xlsx sheet XML ───────────────────────────────────────────────────────
+function _xlsxSheet(allHeaders, keys, added, deleted, updated) {
+  var totalCols = 2 + allHeaders.length;
+
+  // Column letter (1-based index → "A","B",..."AA","AB"...)
+  function cl(n) {
+    var s = '';
+    while (n > 0) { var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+
+  // XML-escape cell text
+  function xe(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // Build a cell element: col & row are 1-based
+  function mkC(col, row, val, si, isNum) {
+    var ref = cl(col) + row;
+    if (val === null || val === undefined || String(val) === '') {
+      return '<c r="' + ref + '" s="' + si + '"/>';
+    }
+    if (isNum) {
+      return '<c r="' + ref + '" s="' + si + '"><v>' + (+val) + '</v></c>';
+    }
+    var t = xe(String(val)).replace(/\n/g, '&#10;');
+    return '<c r="' + ref + '" s="' + si + '" t="inlineStr"><is><t xml:space="preserve">' + t + '</t></is></c>';
+  }
+
+  var rowXmls = [], rn = 0, merges = [], colW = {};
+
+  function tw(ci, v) { var l = String(v||'').length; colW[ci] = Math.max(colW[ci]||0, l); }
+
+  function addRow(cells, ht) {
+    rn++;
+    var h = ht ? ' ht="' + ht + '" customHeight="1"' : '';
+    rowXmls.push('<row r="' + rn + '"' + h + '>' + cells.join('') + '</row>');
+    return rn;
+  }
+  function spanRow(ri, s1, s2) { merges.push(cl(s1) + ri + ':' + cl(s2) + ri); }
+
+  // Fill remaining cols with a styled empty cell
+  function fillEmpty(fromCol, si) {
+    var cs = [];
+    for (var c = fromCol; c <= totalCols; c++) cs.push(mkC(c, rn + 1, '', si, false));
+    return cs;
+  }
+
+  // ── Rows: Branding ────────────────────────────────────────────────────
+  var brand = 'This sheet is generated by Tools by Ujwal \u2013 CSV / Text File Compare Tool';
+  var ri = addRow([mkC(1, rn+1, brand, 1)].concat(fillEmpty(2, 1)), 16);
+  spanRow(ri, 1, totalCols);
+
+  // Accent divider
+  addRow(fillEmpty(1, 2), 3);
+
+  var identical = !added.length && !deleted.length && !updated.length;
+
+  if (identical) {
+    // Banner
+    ri = addRow([mkC(1, rn+1, '  COMPARISON RESULT', 3)].concat(fillEmpty(2, 3)), 22);
+    spanRow(ri, 1, totalCols);
+    // Message
+    ri = addRow([mkC(1, rn+1, '\u2713  Both files are identical \u2014 no differences found.', 14)].concat(fillEmpty(2, 14)), 28);
+    spanRow(ri, 1, totalCols);
+
+  } else {
+    // ── SUMMARY ───────────────────────────────────────────────────────
+    ri = addRow([mkC(1, rn+1, '  SUMMARY', 3)].concat(fillEmpty(2, 3)), 22);
+    spanRow(ri, 1, totalCols);
+
+    // Summary header (3 cols wide)
+    addRow([mkC(1,rn+1,'Comment',4), mkC(2,rn+1,'Column Name',4), mkC(3,rn+1,'Count',4)].concat(fillEmpty(4,4)), 18);
+
+    allHeaders.forEach(function(h) {
+      if (added.length)
+        addRow([mkC(1,rn+1,'Added Row',5), mkC(2,rn+1,h,6), mkC(3,rn+1,added.length,6,true)].concat(fillEmpty(4,6)), 18);
+    });
+    allHeaders.forEach(function(h) {
+      if (deleted.length)
+        addRow([mkC(1,rn+1,'Deleted Row',7), mkC(2,rn+1,h,8), mkC(3,rn+1,deleted.length,8,true)].concat(fillEmpty(4,8)), 18);
+    });
+    allHeaders.forEach(function(h) {
+      var n = updated.filter(function(p) { return (p.row1[h]||'').trim() !== (p.row2[h]||'').trim(); }).length;
+      if (n > 0)
+        addRow([mkC(1,rn+1,'Updated',9), mkC(2,rn+1,h,10), mkC(3,rn+1,n,10,true)].concat(fillEmpty(4,10)), 18);
+    });
+
+    // Separator blank row
+    addRow(fillEmpty(1, 13), 6);
+
+    // ── DETAILED COMPARISON ───────────────────────────────────────────
+    ri = addRow([mkC(1, rn+1, '  DETAILED COMPARISON', 3)].concat(fillEmpty(2, 3)), 22);
+    spanRow(ri, 1, totalCols);
+
+    // Detail header
+    var dhCells = [mkC(1,rn+1,'Comment',4), mkC(2,rn+1,'Key_All',4)];
+    allHeaders.forEach(function(h, i) { tw(3+i, h); dhCells.push(mkC(3+i, rn+1, h, 4)); });
+    addRow(dhCells, 18);
+
+    function kstr(row) { return keys.map(function(k) { return (row[k]||'').trim(); }).join('~'); }
+
+    // Added rows
+    added.forEach(function(row) {
+      var cs = [mkC(1,rn+1,'Added Row',5), mkC(2,rn+1,kstr(row),6)];
+      allHeaders.forEach(function(h,i) { var v=row[h]||''; tw(3+i,v); cs.push(mkC(3+i,rn+1,v,6)); });
+      addRow(cs, 18);
+    });
+
+    // Deleted rows
+    deleted.forEach(function(row) {
+      var cs = [mkC(1,rn+1,'Deleted Row',7), mkC(2,rn+1,kstr(row),8)];
+      allHeaders.forEach(function(h,i) { var v=row[h]||''; tw(3+i,v); cs.push(mkC(3+i,rn+1,v,8)); });
+      addRow(cs, 18);
+    });
+
+    // Updated rows
+    updated.forEach(function(pair) {
+      var r1=pair.row1, r2=pair.row2;
+      var cs = [mkC(1,rn+1,'Updated',9), mkC(2,rn+1,kstr(r1),10)];
+      allHeaders.forEach(function(h,i) {
+        var v1=(r1[h]||'').trim(), v2=(r2[h]||'').trim(), chg=v1!==v2;
+        var content = chg ? (v1+'!=\n'+v2) : (v1+'=\n'+v2);
+        tw(3+i, content);
+        cs.push(mkC(3+i, rn+1, content, chg ? 11 : 12));
+      });
+      addRow(cs, 30);  // taller for wrapped text
+    });
+  }
+
+  // Column widths XML
+  colW[1] = Math.max(colW[1]||0, 14);   // Comment col min
+  colW[2] = Math.max(colW[2]||0, 22);   // Key col min
+  var cwXml = '<cols>';
+  for (var ci in colW) {
+    var w = Math.min((colW[ci]||0) + 2, 55);
+    cwXml += '<col min="' + ci + '" max="' + ci + '" width="' + w + '" customWidth="1"/>';
+  }
+  cwXml += '</cols>';
+
+  // Merge cells XML
+  var mgXml = '';
+  if (merges.length) {
+    mgXml = '<mergeCells count="' + merges.length + '">' +
+      merges.map(function(m) { return '<mergeCell ref="' + m + '"/>'; }).join('') +
+      '</mergeCells>';
+  }
+
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    cwXml +
+    '<sheetData>' + rowXmls.join('') + '</sheetData>' +
+    mgXml +
+    '</worksheet>';
+}
+
+// ─── Assemble and download .xlsx ──────────────────────────────────────────
+function downloadExcel() {
+  if (!lastResult) return;
+  var lr = lastResult;
+
+  try {
+    var sheetXml = _xlsxSheet(lr.allHeaders, lr.keys, lr.added, lr.deleted, lr.updated);
+
+    var contentTypes =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      '</Types>';
+
+    var dotRels =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>';
+
+    var wbRels =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+
+    var workbook =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets><sheet name="Comparison Report" sheetId="1" r:id="rId1"/></sheets>' +
+      '</workbook>';
+
+    var zipBytes = _buildZip([
+      {name: '[Content_Types].xml',         data: contentTypes},
+      {name: '_rels/.rels',                 data: dotRels},
+      {name: 'xl/workbook.xml',             data: workbook},
+      {name: 'xl/_rels/workbook.xml.rels',  data: wbRels},
+      {name: 'xl/worksheets/sheet1.xml',    data: sheetXml},
+      {name: 'xl/styles.xml',               data: _xlsxStyles()}
+    ]);
+
+    var mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    dlBlob(new Blob([zipBytes], {type: mime}), mime, 'CSV_Compare_Report.xlsx');
+    toast('Excel report (.xlsx) downloaded');
+    log('Excel report saved: CSV_Compare_Report.xlsx', 'lok');
+
+  } catch(e) {
+    log('Excel generation error: ' + e.message, 'lerr');
+    toast('Excel generation failed: ' + e.message, true);
+  }
+}
+
+// ─── HTML report download ─────────────────────────────────────────────────
+function downloadHTMLRpt() {
+  if (!lastResult) return;
+  var tblHTML = document.getElementById('tableWrap').innerHTML;
+  var badgeHTML = document.getElementById('summaryBadges').innerHTML;
+
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+    '<title>CSV Compare Report – Tools by Ujwal</title><style>' +
+    'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:13px;' +
+    'background:#F4F6F9;color:#1E293B;margin:0;padding:20px}' +
+    'h1{background:#2563B0;color:#fff;padding:12px 20px;border-radius:6px;font-size:16px;margin-bottom:16px}' +
+    '.badges{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}' +
+    '.badge{padding:5px 16px;border-radius:5px;font-size:13px;font-weight:700;border-left:4px solid}' +
+    '.badge-add{background:#F0FDF4;color:#166534;border-color:#16A34A}' +
+    '.badge-del{background:#FEF2F2;color:#991B1B;border-color:#DC2626}' +
+    '.badge-upd{background:#FFFBEB;color:#92400E;border-color:#D97706}' +
+    '.badge-ident{background:#EFF6FF;color:#1D4ED8;border-color:#2563B0}' +
+    '.legend{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}' +
+    '.leg{padding:4px 11px;font-size:11px;font-weight:700;border-radius:4px}' +
+    '.table-scroll{overflow:auto;border:1px solid #DDE3EC;border-radius:7px;max-height:none}' +
+    '.rtbl{border-collapse:collapse;width:100%;font-size:12px}' +
+    '.rtbl th{background:#1F3864;color:#fff;font-weight:700;padding:7px 10px;text-align:left;' +
+    'white-space:nowrap;border-right:1px solid #2E4E8A}' +
+    '.rtbl td{padding:5px 8px;border-bottom:1px solid rgba(0,0,0,.06);border-right:1px solid rgba(0,0,0,.06);vertical-align:top}' +
+    '.row-add td{background:#C6EFCE;color:#276221}' +
+    '.row-del td{background:#FFC7CE;color:#9C0006}' +
+    '.row-upd td{background:#FFEB9C;color:#7F6000}' +
+    '.cell-chg{background:#F4B942 !important;color:#843C00 !important;font-weight:700}' +
+    '.old-v{display:block;text-decoration:line-through;color:#9C0006;opacity:.85}' +
+    '.new-v{display:block;font-weight:700;color:#166534}' +
+    '.bold-td{font-weight:700}' +
+    '.ident-msg{padding:20px;text-align:center;color:#166534;font-weight:700;background:#F0FDF4;font-size:14px}' +
+    'footer{margin-top:20px;color:#94A3B8;font-size:11px;text-align:center}' +
+    '</style></head><body>' +
+    '<h1>Tools by Ujwal \u2013 CSV / Text File Compare Tool \u2013 Report</h1>' +
+    '<div class="badges">' + badgeHTML + '</div>' +
+    '<div class="legend">' +
+    '<span class="leg" style="background:#C6EFCE;color:#276221">Added Row</span>' +
+    '<span class="leg" style="background:#FFC7CE;color:#9C0006">Deleted Row</span>' +
+    '<span class="leg" style="background:#FFEB9C;color:#7F6000">Updated Row</span>' +
+    '<span class="leg" style="background:#F4B942;color:#843C00">Changed Cell</span>' +
+    '<span class="leg" style="background:#1F3864;color:#fff">Header</span>' +
+    '</div>' +
+    '<div class="table-scroll">' + tblHTML + '</div>' +
+    '<footer>Generated by Tools by Ujwal \u2013 CSV / Text File Compare Tool</footer>' +
+    '</body></html>';
+
+  dlBlob(html, 'text/html', 'CSV_Compare_Report.html');
+  toast('HTML report downloaded');
+  log('HTML report saved: CSV_Compare_Report.html', 'lok');
+}
+
+// ─── utility ──────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function dlBlob(content, mime, filename) {
+  var blob = (content instanceof Blob) ? content : new Blob([content], {type: mime});
+  var url  = URL.createObjectURL(blob);
+  var a    = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+}
+function log(msg, cls) {
+  var box = document.getElementById('logBox');
+  var span = document.createElement('span');
+  if (cls) span.className = cls;
+  span.textContent = msg + '\n';
+  box.appendChild(span);
+  box.scrollTop = box.scrollHeight;
+}
+function clearLog() {
+  document.getElementById('logBox').innerHTML = '';
+}
+function toast(msg, isErr) {
+  var c = document.getElementById('toast-wrap');
+  var t = document.createElement('div');
+  t.className = 'toast ' + (isErr ? 'err' : 'ok');
+  t.textContent = msg;
+  c.appendChild(t);
+  requestAnimationFrame(function() {
+    requestAnimationFrame(function() { t.classList.add('show'); });
+  });
+  setTimeout(function() {
+    t.classList.remove('show');
+    setTimeout(function() { t.remove(); }, 280);
+  }, 3400);
+}
+function setStatus(msg) {
+  document.getElementById('statusTxt').textContent = msg;
+}
+
+// ─── init ─────────────────────────────────────────────────────────────────
+toggleFmt();
+setPreset('~');
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+-----------------------------------------------------------------------------------------------------------------------
+Read me Added By Ujwal Reddy Dyasani on Mar 9th 2026
+
+CSV / Text File Compare Tool:
+
+The CSV Compare Tool compares two delimited or fixed-width text files and produces a detailed difference report showing exactly what was added, deleted, or changed between them. You load both files via drag-and-drop, choose your format (delimited with any custom character, or fixed-width with manually defined column positions), then click "Populate Field Names" to load the column headers as checkboxes. You select which fields form the comparison key — the unique identifier used to match rows across both files — and click Run Comparison.
+
+Results appear immediately in the browser as a color-coded table: green rows for records only in File 2 (added), red for records only in File 1 (deleted), and yellow for records present in both but with differences. Within updated rows, individual changed cells are highlighted in orange showing the old value (strikethrough) and the new value side by side, so you can see precisely what changed at the cell level. The Download Excel Report button generates a genuine .xlsx file — built from scratch using a built-in ZIP engine with no external libraries — with full cell color coding, Calibri fonts, borders, a Summary section, and a Detailed Comparison section, matching the structure of the original Python/openpyxl output exactly.
+
+-----------------------------------------------------------------------------------------------------------------------

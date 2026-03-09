@@ -1,0 +1,10 @@
+-----------------------------------------------------------------------------------------------------------------------
+Read me Added By Ujwal Reddy Dyasani on Mar 9th 2026
+
+Data Format Converter
+
+The Data Format Converter is a browser-based tool that lets you convert data files between CSV, JSON, and XML formats without installing any software. Simply drag and drop your file (or browse for it), and the tool automatically detects the input format — including unusual delimiters like tilde (~), pipe (|), caret (^), and others that standard tools often miss. A frequency-analysis heuristic runs alongside the standard detection to handle non-conventional delimiters, and you can always override it manually using the delimiter dropdown.
+
+Once the format is detected, you select your desired output format and click Convert. Format-specific options appear contextually — for CSV output you choose the output delimiter, for XML you can set the root and row element names. The result appears in the output panel where you can copy it to clipboard or download it as a file. Everything runs entirely in your browser with no server involved, making it safe to use with sensitive data and fully functional offline.
+
+-----------------------------------------------------------------------------------------------------------------------

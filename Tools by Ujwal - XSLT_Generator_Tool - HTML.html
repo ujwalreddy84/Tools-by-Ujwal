@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XSLT Generator Tool — Tools by Ujwal</title>
+<style>
+/* ── Reset & Variables ───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:        #F0F4F8;
+  --card:      #FFFFFF;
+  --accent:    #2563EB;
+  --accent-d:  #1D4ED8;
+  --accent-l:  #EFF6FF;
+  --border:    #E2E8F0;
+  --txt:       #1E293B;
+  --txt-m:     #64748B;
+  --txt-l:     #94A3B8;
+  --green:     #16A34A;
+  --green-bg:  #F0FDF4;
+  --purple:    #7C3AED;
+  --purple-bg: #F3E8FF;
+  --blue-bg:   #DBEAFE;
+  --gray-bg:   #F1F5F9;
+  --tbl-hdr:   #F1F5F9;
+  --tbl-odd:   #F8FAFC;
+  --tbl-even:  #FFFFFF;
+  --banner:    #1E3A5F;
+  --font:      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono:      'Consolas', 'Cascadia Code', 'Courier New', monospace;
+  --r:         8px;
+  --sh:        0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+}
+
+/* ── Page shell ──────────────────────────────────────────────────────── */
+html, body { height: 100%; overflow: hidden; font-family: var(--font); background: var(--bg); color: var(--txt); font-size: 13px; }
+#app { display: flex; flex-direction: column; height: 100%; }
+
+/* ── Banner ──────────────────────────────────────────────────────────── */
+#banner {
+  background: var(--banner); height: 50px; flex-shrink: 0;
+  display: flex; align-items: center; padding: 0 18px; gap: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.2);
+}
+#banner .ico   { font-size: 20px; }
+#banner .title { font-size: 15px; font-weight: 700; color: #fff; }
+#banner .sub   { font-size: 12px; color: #93C5FD; }
+
+/* ── Main ────────────────────────────────────────────────────────────── */
+#main {
+  flex: 1; min-height: 0;
+  display: flex; gap: 10px;
+  padding: 10px 10px 0;
+}
+
+/* ── Left column ─────────────────────────────────────────────────────── */
+#leftCol {
+  width: 56%; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 10px; min-height: 0;
+}
+
+/* ── Cards ───────────────────────────────────────────────────────────── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  box-shadow: var(--sh);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+#xmlCard    { flex-shrink: 0; height: 242px; }
+#fieldsCard { flex: 1; min-height: 0; }
+#rightPanel { flex: 1; min-height: 0; }
+
+.card-hdr {
+  background: var(--accent-l);
+  border-bottom: 1px solid #BFDBFE;
+  padding: 7px 12px;
+  display: flex; align-items: center; gap: 8px;
+  flex-shrink: 0;
+}
+.card-hdr h2 { font-size: 12.5px; font-weight: 700; color: var(--accent); }
+
+.card-footer {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 10px; flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: #FAFBFC;
+}
+
+/* ── Textarea wrapper ────────────────────────────────────────────────── */
+.ta-wrap {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 8px 10px;
+}
+textarea {
+  flex: 1; min-height: 0;
+  font-family: var(--mono); font-size: 12px;
+  border: 1.5px solid var(--border); border-radius: 6px;
+  padding: 9px 12px; resize: none; outline: none;
+  background: #FAFBFC; color: var(--txt);
+  transition: border-color .15s, box-shadow .15s;
+  line-height: 1.55;
+}
+textarea:focus   { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+textarea::placeholder { color: var(--txt-l); }
+
+/* ── Buttons ─────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 13px; border-radius: 6px; border: none; cursor: pointer;
+  font-family: var(--font); font-size: 12.5px; font-weight: 500;
+  transition: background .13s, box-shadow .13s, transform .08s;
+  white-space: nowrap;
+}
+.btn:active { transform: translateY(1px); }
+.btn-ghost   { background: #F1F5F9; color: var(--txt); border: 1px solid var(--border); }
+.btn-ghost:hover { background: #E2E8F0; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-d); box-shadow: 0 2px 8px rgba(37,99,235,.35); }
+.btn-xs { padding: 3px 9px; font-size: 11.5px; }
+.ml-auto { margin-left: auto; }
+
+/* ── Field count & NS badges ─────────────────────────────────────────── */
+#fieldCount { font-size: 11.5px; color: var(--txt-m); }
+#nsBadges   { display: flex; gap: 4px; flex-wrap: wrap; margin-left: 4px; }
+.ns-badge   {
+  font-size: 10px; font-weight: 600; padding: 1px 7px;
+  border-radius: 20px; background: #DBEAFE; color: #1E40AF;
+  letter-spacing: .03em;
+}
+
+/* ── Table ───────────────────────────────────────────────────────────── */
+.tbl-grid {
+  display: grid;
+  grid-template-columns: 34px 148px 1fr 74px 148px 38px;
+  align-items: center;
+}
+.tbl-hdr-row {
+  background: var(--tbl-hdr);
+  border-bottom: 1.5px solid var(--border);
+  flex-shrink: 0;
+}
+.th {
+  font-size: 11.5px; font-weight: 700; color: var(--txt-m);
+  padding: 6px 6px; white-space: nowrap; overflow: hidden;
+}
+.th:first-child, .th:last-child { text-align: center; }
+
+#tblBody {
+  flex: 1; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+}
+.tbl-row {
+  border-bottom: 1px solid var(--border);
+  transition: background .1s;
+}
+.tbl-row.row-odd  { background: var(--tbl-odd);  }
+.tbl-row.row-even { background: var(--tbl-even); }
+.tbl-row:hover    { background: #EFF6FF; }
+
+.td {
+  padding: 5px 6px;
+  font-size: 12px; overflow: hidden;
+}
+.td:first-child, .td:last-child { text-align: center; }
+
+/* left bar for in-foreach rows */
+.tbl-row.in-foreach { border-left: 3px solid var(--accent); }
+.tbl-row:not(.in-foreach) { border-left: 3px solid transparent; }
+
+/* field name colours */
+.name-attr { color: var(--accent); font-weight: 600; }
+.name-date { color: var(--purple); font-weight: 600; }
+.name-num  { color: var(--green);  font-weight: 600; }
+.name-str  { color: var(--txt); }
+
+/* type badges */
+.type-badge {
+  display: inline-block; font-size: 10.5px; font-weight: 700;
+  padding: 2px 8px; border-radius: 20px; letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.type-date   { background: var(--purple-bg); color: var(--purple); }
+.type-number { background: var(--green-bg);  color: var(--green);  }
+.type-string { background: var(--gray-bg);   color: var(--txt-m);  }
+
+/* xpath column */
+.td code {
+  font-family: var(--mono); font-size: 11px; color: var(--txt-m);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: block; max-width: 100%;
+}
+
+/* sample column */
+.td .sample {
+  font-size: 11.5px; color: var(--txt);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: block;
+}
+
+/* foreach indicator pill */
+.foreach-pill {
+  display: inline-block; font-size: 9.5px; font-weight: 700;
+  background: var(--accent-l); color: var(--accent);
+  padding: 1px 5px; border-radius: 3px; margin-right: 3px;
+  letter-spacing: .02em;
+}
+
+/* table empty state */
+.tbl-empty {
+  padding: 28px 16px; text-align: center;
+  color: var(--txt-l); font-size: 12.5px; line-height: 1.7;
+}
+
+/* checkboxes */
+input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+
+/* ── Output mode radios ──────────────────────────────────────────────── */
+.mode-row {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px 6px; flex-shrink: 0; flex-wrap: wrap;
+}
+.mode-row .lbl { font-size: 12.5px; font-weight: 600; color: var(--txt); margin-right: 4px; }
+.mode-radio { display: none; }
+.mode-lbl {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 14px; border-radius: 20px; cursor: pointer;
+  border: 1.5px solid var(--border); background: #F8FAFC;
+  color: var(--txt-m); font-size: 12.5px; font-weight: 500;
+  transition: all .15s; user-select: none;
+}
+.mode-radio:checked + .mode-lbl {
+  background: var(--accent-l); border-color: var(--accent);
+  color: var(--accent); font-weight: 600;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.mode-lbl:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Divider ─────────────────────────────────────────────────────────── */
+hr { border: none; border-top: 1px solid var(--border); flex-shrink: 0; }
+
+/* ── Status bar ──────────────────────────────────────────────────────── */
+#statusbar {
+  height: 26px; flex-shrink: 0;
+  background: #1E293B; display: flex; align-items: center;
+  padding: 0 14px; font-size: 11.5px; color: #94A3B8;
+}
+
+/* ── Toast ───────────────────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 42px; left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  background: #1E293B; color: #fff;
+  font-size: 12.5px; padding: 7px 18px;
+  border-radius: 8px; box-shadow: var(--sh);
+  opacity: 0; transition: opacity .18s, transform .18s;
+  pointer-events: none; z-index: 999;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#toast.err  { background: #991B1B; }
+#toast.ok   { background: #065F46; }
+
+/* ── Drag-over highlight ─────────────────────────────────────────────── */
+.card { position: relative; }
+.drop-msg {
+  position: absolute; inset: 0; display: none;
+  align-items: center; justify-content: center;
+  background: rgba(239,246,255,.92); border-radius: var(--r);
+  z-index: 10; font-size: 14px; font-weight: 600; color: var(--accent);
+  pointer-events: none;
+}
+#xmlCard.drag-over .drop-msg { display: flex; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Banner -->
+  <div id="banner">
+    <span class="ico">⚙</span>
+    <span class="title">XSLT Generator Tool</span>
+    <span class="sub">— Tools by Ujwal</span>
+  </div>
+
+  <!-- Main -->
+  <div id="main">
+
+    <!-- ══ LEFT COLUMN ══════════════════════════════════════════════════ -->
+    <div id="leftCol">
+
+      <!-- ① XML Input -->
+      <div class="card" id="xmlCard">
+        <div class="drop-msg">📂 Drop XML file here</div>
+        <div class="card-hdr">
+          <h2>① Paste or Load Input XML</h2>
+        </div>
+        <div class="ta-wrap">
+          <textarea id="xmlIn" spellcheck="false"
+            placeholder="Paste XML here…&#10;&#10;Or click  📁 Load XML File  below, or drag &amp; drop a file onto this card."></textarea>
+        </div>
+        <div class="card-footer">
+          <button class="btn btn-ghost"   onclick="loadFile()">📁 Load XML File</button>
+          <button class="btn btn-primary" onclick="doParse()">▶ Parse XML</button>
+          <button class="btn btn-ghost ml-auto" onclick="clearAll()">✕ Clear</button>
+        </div>
+        <input type="file" id="fileInput" accept=".xml,text/xml,*/*"
+               style="display:none" onchange="onFileChosen(this)">
+      </div>
+
+      <!-- ② Fields Table -->
+      <div class="card" id="fieldsCard">
+        <div class="card-hdr">
+          <h2>② Fields Found</h2>
+          <span id="fieldCount"></span>
+          <span id="nsBadges"></span>
+          <button class="btn btn-xs btn-ghost ml-auto" onclick="selectAll()">Select all</button>
+          <button class="btn btn-xs btn-ghost" onclick="deselectAll()">Deselect all</button>
+        </div>
+
+        <!-- Table header -->
+        <div class="tbl-hdr-row tbl-grid">
+          <div class="th">✓</div>
+          <div class="th">Field Name</div>
+          <div class="th">XPath / Selector</div>
+          <div class="th">Type</div>
+          <div class="th">Sample Value</div>
+          <div class="th" title="Format as date">📅</div>
+        </div>
+
+        <!-- Table body (scrolls) -->
+        <div id="tblBody">
+          <div class="tbl-empty">
+            Parse an XML document above to see all fields here.<br>
+            Check ✓ to include a field · Check 📅 to format as a date.
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /leftCol -->
+
+    <!-- ══ RIGHT PANEL ═════════════════════════════════════════════════ -->
+    <div class="card" id="rightPanel">
+      <div class="card-hdr">
+        <h2>③ Generated XSLT</h2>
+        <span id="lineCount" style="font-size:11.5px;color:var(--txt-m);margin-left:4px"></span>
+      </div>
+
+      <!-- Output mode -->
+      <div class="mode-row">
+        <span class="lbl">Output format:</span>
+        <input type="radio" class="mode-radio" name="outMode" id="modeXml"  value="xml"  checked onchange="regen()">
+        <label class="mode-lbl" for="modeXml">🗂 XML output</label>
+        <input type="radio" class="mode-radio" name="outMode" id="modeTxt"  value="text" onchange="regen()">
+        <label class="mode-lbl" for="modeTxt">📄 Text output</label>
+      </div>
+
+      <hr>
+
+      <!-- XSLT output -->
+      <div class="ta-wrap">
+        <textarea id="xsltOut" readonly spellcheck="false"
+          placeholder="&#x2190; Parse an XML document to generate XSLT here.&#10;&#10;Every checkbox change auto-refreshes the output."></textarea>
+      </div>
+
+      <div class="card-footer">
+        <button class="btn btn-ghost"   onclick="copyXSLT()">📋 Copy to Clipboard</button>
+        <button class="btn btn-primary" onclick="saveXSLT()">💾 Save .xslt File</button>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- Status bar -->
+  <div id="statusbar">
+    Paste or load an XML document, then click ▶ Parse XML.
+  </div>
+
+</div><!-- /app -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════ STATE ════
+const state = {
+  fields:       [],
+  foreachXpath: null,
+  rootTag:      null,
+  nsMap:        {}   // { uri: prefix }
+};
+
+// ══════════════════════════════════════════════════════════ HELPERS ══
+
+function setStatus(msg) { document.getElementById('statusbar').textContent = msg; }
+
+function toast(msg, type, dur) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.className = 'toast', dur || 2400);
+}
+
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function localOfNsTag(nsTag) {
+  return nsTag.includes(':') ? nsTag.split(':').pop() : nsTag;
+}
+
+// ══════════════════════════════════════════════════════════ NAMESPACE DETECTION ══
+
+/**
+ * Scan the raw XML text for xmlns declarations and build { uri: prefix }.
+ * Prefixed xmlns:foo="..." → preserve prefix.
+ * Default xmlns="..."     → assign ns0, ns1, …
+ * Never reuses 'xsl' or 'xml'.
+ */
+function collectNamespaces(xmlText) {
+  const nsMap = {};
+  const taken = new Set(['xsl', 'xml']);
+  let counter = 0;
+
+  // xmlns:prefix="uri"
+  const re1 = /xmlns:([A-Za-z][A-Za-z0-9_.-]*)="([^"]+)"/g;
+  let m;
+  while ((m = re1.exec(xmlText)) !== null) {
+    const [, prefix, uri] = m;
+    if (uri && uri !== 'http://www.w3.org/XML/1998/namespace'
+        && !nsMap[uri] && !taken.has(prefix)) {
+      nsMap[uri] = prefix;
+      taken.add(prefix);
+    }
+  }
+
+  // xmlns="uri"  (default namespace – no colon before =)
+  const re2 = /\bxmlns="([^"]+)"/g;
+  while ((m = re2.exec(xmlText)) !== null) {
+    const uri = m[1];
+    if (uri && uri !== 'http://www.w3.org/XML/1998/namespace' && !nsMap[uri]) {
+      while (taken.has(`ns${counter}`)) counter++;
+      nsMap[uri] = `ns${counter}`;
+      taken.add(`ns${counter}`);
+      counter++;
+    }
+  }
+
+  return nsMap;
+}
+
+/** Return 'prefix:local' for an element/attr, or just 'local' if no namespace. */
+function nsTagName(node, nsMap) {
+  const uri   = node.namespaceURI;
+  const local = node.localName;
+  if (!uri) return local;
+  const prefix = nsMap[uri];
+  return prefix ? `${prefix}:${local}` : local;
+}
+
+// ══════════════════════════════════════════════════════════ TYPE DETECTION ══
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$|^\d{2}\/\d{2}\/\d{4}$|^\d{2}-[A-Za-z]{3}-\d{4}$/;
+
+function detectType(val) {
+  if (!val || !val.trim()) return 'string';
+  const v = val.trim();
+  if (DATE_RE.test(v)) return 'date';
+  if (!isNaN(parseFloat(v.replace(/,/g, ''))) && isFinite(v.replace(/,/g, ''))) return 'number';
+  return 'string';
+}
+
+// ══════════════════════════════════════════════════════════ XML PARSING ══
+
+function getElemText(elem) {
+  return Array.from(elem.childNodes)
+    .filter(n => n.nodeType === 3)
+    .map(n => n.textContent.trim())
+    .filter(t => t)
+    .join(' ');
+}
+
+/**
+ * Recursively extract FieldInfo objects from elem.
+ * relBase: XPath relative to for-each context ('' at root of repeating block)
+ * fullBase: absolute XPath from document root
+ */
+function extractFields(elem, relBase, fullBase, add, nsMap, inForeach, depth) {
+  depth = depth || 0;
+  if (depth > 6) return;
+  const local = elem.localName;
+
+  // ── Attributes ────────────────────────────────────────────────────
+  for (const attr of Array.from(elem.attributes)) {
+    if (attr.name === 'xmlns' || attr.name.startsWith('xmlns:')) continue;
+    const aLocal = attr.localName;
+    const aNs    = attr.namespaceURI ? nsTagName(attr, nsMap) : aLocal;
+    const relA   = relBase ? `${relBase}/@${aNs}` : `@${aNs}`;
+    const suffix = relBase ? ` (${local})` : '';
+    add(`@${aLocal}${suffix}`, `${fullBase}/@${aNs}`, relA, attr.value, true, inForeach);
+  }
+
+  const hasChildren = elem.children.length > 0;
+  const text        = getElemText(elem);
+
+  // ── Text content ──────────────────────────────────────────────────
+  if (text) {
+    if (hasChildren) {
+      const relTxt = relBase ? `${relBase}/text()` : 'text()';
+      add(local, `${fullBase}/text()`, relTxt, text, false, inForeach);
+    } else {
+      const relSelf = relBase || '.';
+      add(local, fullBase, relSelf, text, false, inForeach);
+    }
+  }
+
+  // ── Children ──────────────────────────────────────────────────────
+  const cCounts = {}, cItems = [];
+  for (const child of Array.from(elem.children)) {
+    const cl = child.localName;
+    if (!cCounts[cl]) cItems.push({ local: cl, ns: nsTagName(child, nsMap) });
+    cCounts[cl] = (cCounts[cl] || 0) + 1;
+  }
+
+  for (const item of cItems) {
+    const childElem = Array.from(elem.children).find(c => c.localName === item.local);
+    const newRel    = relBase ? `${relBase}/${item.ns}` : item.ns;
+    extractFields(childElem, newRel, `${fullBase}/${item.ns}`,
+                  add, nsMap, inForeach, depth + 1);
+  }
+}
+
+/** Main parse entry point. Returns {fields, foreachXpath, rootTag, nsMap}. */
+function parseXMLDoc(xmlText) {
+  if (!xmlText.trim()) throw new Error('The XML is empty.');
+
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  const err = doc.querySelector('parsererror');
+  if (err) {
+    const msg = err.textContent.replace(/\s+/g, ' ').trim().slice(0, 220);
+    throw new Error('XML parse error: ' + msg);
+  }
+
+  const root   = doc.documentElement;
+  const nsMap  = collectNamespaces(xmlText);
+  const rootNs = nsTagName(root, nsMap);
+
+  const fields = [], seen = new Set();
+
+  function add(displayName, fullXpath, relXpath, sample, isAttr, inForeach) {
+    if (seen.has(fullXpath)) return;
+    seen.add(fullXpath);
+    fields.push({ displayName, fullXpath, relXpath, sample: sample || '',
+                  datatype: detectType(sample), isAttr, inForeach });
+  }
+
+  // Root attributes
+  for (const attr of Array.from(root.attributes)) {
+    if (attr.name === 'xmlns' || attr.name.startsWith('xmlns:')) continue;
+    const aLocal = attr.localName;
+    const aNs    = attr.namespaceURI ? nsTagName(attr, nsMap) : aLocal;
+    add(`@${aLocal}`, `/${rootNs}/@${aNs}`, `/${rootNs}/@${aNs}`,
+        attr.value, true, false);
+  }
+
+  // Root text (leaf case)
+  const rootText = getElemText(root);
+  if (rootText && root.children.length === 0)
+    add(root.localName, `/${rootNs}`, `/${rootNs}`, rootText, false, false);
+
+  // Detect repeating children
+  const cCounts = {}, cItems = [];
+  for (const child of Array.from(root.children)) {
+    const cl = child.localName;
+    if (!cCounts[cl]) cItems.push({ local: cl, ns: nsTagName(child, nsMap) });
+    cCounts[cl] = (cCounts[cl] || 0) + 1;
+  }
+  const repLocals = new Set(Object.entries(cCounts).filter(([,c])=>c>1).map(([k])=>k));
+  let foreachXpath = null;
+
+  const primary = cItems.find(i => repLocals.has(i.local));
+  if (primary) {
+    foreachXpath = `/${rootNs}/${primary.ns}`;
+    const firstRep = Array.from(root.children).find(c => c.localName === primary.local);
+    extractFields(firstRep, '', foreachXpath, add, nsMap, true, 0);
+  }
+
+  // Non-repeating direct children
+  for (const item of cItems) {
+    if (repLocals.has(item.local)) continue;
+    const elem = Array.from(root.children).find(c => c.localName === item.local);
+    extractFields(elem, `/${rootNs}/${item.ns}`, `/${rootNs}/${item.ns}`,
+                  add, nsMap, false, 0);
+  }
+
+  return { fields, foreachXpath, rootTag: root.localName, nsMap };
+}
+
+// ══════════════════════════════════════════════════════════ XSLT GENERATION ══
+
+function elemName(field) {
+  let n = field.displayName;
+  const m = n.match(/^@(\w+)\s*\((\w+)\)$/);
+  if (m) return `${m[2]}_${m[1]}`;
+  if (n.startsWith('@')) return n.slice(1);
+  n = n.replace(/\/text\(\)$/, '').replace(/\/$/, '').replace(/^\//, '');
+  return n || 'field';
+}
+
+function valOfLines(xpath, useDate, indent) {
+  if (useDate) {
+    return [
+      `${indent}<xsl:call-template name="format-date">`,
+      `${indent}  <xsl:with-param name="value" select="${xpath}"/>`,
+      `${indent}</xsl:call-template>`
+    ];
+  }
+  return [`${indent}<xsl:value-of select="${xpath}"/>`];
+}
+
+function genXMLBody(L, outsideFE, insideFE, foreachXpath) {
+  L.push('    <Output>');
+  if (outsideFE.length) {
+    L.push('      <!-- Root-level fields -->');
+    for (const { field, dateFmt } of outsideFE) {
+      const en = elemName(field);
+      L.push(`      <${en}>`);
+      valOfLines(field.fullXpath, dateFmt, '        ').forEach(l => L.push(l));
+      L.push(`      </${en}>`);
+    }
+  }
+  if (foreachXpath && insideFE.length) {
+    const feLocal = localOfNsTag(foreachXpath.split('/').pop());
+    L.push(`      <!-- Repeating element: ${feLocal} -->`);
+    L.push(`      <xsl:for-each select="${foreachXpath}">`);
+    L.push(`        <${feLocal}>`);
+    for (const { field, dateFmt } of insideFE) {
+      const en = elemName(field);
+      L.push(`          <${en}>`);
+      valOfLines(field.relXpath, dateFmt, '            ').forEach(l => L.push(l));
+      L.push(`          </${en}>`);
+    }
+    L.push(`        </${feLocal}>`);
+    L.push('      </xsl:for-each>');
+  }
+  L.push('    </Output>');
+}
+
+function genTextBody(L, outsideFE, insideFE, foreachXpath) {
+  for (const { field, dateFmt } of outsideFE) {
+    const label = elemName(field);
+    L.push(`    <xsl:text>${label}: </xsl:text>`);
+    valOfLines(field.fullXpath, dateFmt, '    ').forEach(l => L.push(l));
+    L.push('    <xsl:text>&#10;</xsl:text>');
+  }
+  if (foreachXpath && insideFE.length) {
+    const feLocal = localOfNsTag(foreachXpath.split('/').pop());
+    L.push(`    <xsl:for-each select="${foreachXpath}">`);
+    L.push(`      <xsl:text>--- ${feLocal} </xsl:text>`);
+    L.push('      <xsl:value-of select="position()"/>');
+    L.push('      <xsl:text> ---&#10;</xsl:text>');
+    for (const { field, dateFmt } of insideFE) {
+      const label = elemName(field);
+      L.push(`      <xsl:text>${label}: </xsl:text>`);
+      valOfLines(field.relXpath, dateFmt, '      ').forEach(l => L.push(l));
+      L.push('      <xsl:text>&#10;</xsl:text>');
+    }
+    L.push('    </xsl:for-each>');
+  }
+}
+
+function dateTemplateLines() {
+  return [
+    '',
+    '  <!-- ═══ Date formatting helper (XSLT 1.0) ════════════════════════ -->',
+    '  <!-- Assumes YYYY-MM-DD input; adjust substring positions as needed  -->',
+    '  <xsl:template name="format-date">',
+    '    <xsl:param name="value"/>',
+    '    <xsl:choose>',
+    '      <xsl:when test="string-length($value) &gt;= 10">',
+    "        <xsl:value-of select=\"concat(",
+    "          substring($value, 9, 2), '/',",
+    "          substring($value, 6, 2), '/',",
+    "          substring($value, 1, 4))\"/>",
+    '      </xsl:when>',
+    '      <xsl:otherwise>',
+    '        <xsl:value-of select="$value"/>',
+    '      </xsl:otherwise>',
+    '    </xsl:choose>',
+    '  </xsl:template>'
+  ];
+}
+
+function buildXSLT(fields, selections, outputMode, foreachXpath, nsMap) {
+  const sel = fields.map((f, i) => ({ field: f, ...selections[i] })).filter(s => s.include);
+  const outsideFE = sel.filter(s => !s.field.inForeach);
+  const insideFE  = sel.filter(s =>  s.field.inForeach);
+  const needsDate = sel.some(s => s.dateFmt);
+
+  const nsEntries = Object.entries(nsMap).sort((a, b) => a[1].localeCompare(b[1]));
+
+  const L = ['<?xml version="1.0" encoding="UTF-8"?>'];
+
+  // Stylesheet opening tag (with namespace declarations)
+  const nsLines = [
+    '<xsl:stylesheet version="1.0"',
+    '    xmlns:xsl="http://www.w3.org/1999/XSL/Transform"'
+  ];
+  for (const [uri, prefix] of nsEntries) nsLines.push(`    xmlns:${prefix}="${uri}"`);
+  nsLines[nsLines.length - 1] += '>';
+  L.push(...nsLines);
+
+  if (nsEntries.length > 0) {
+    const pfxList = nsEntries.map(([,p]) => p).sort().join(' ');
+    L.push('  <!-- exclude input namespaces from output elements -->');
+    L.push(`  <!-- <xsl:stylesheet ... exclude-result-prefixes="${pfxList}"> -->`);
+  }
+
+  const outExtra = outputMode === 'xml' ? ' indent="yes"' : '';
+  L.push(`  <xsl:output method="${outputMode}"${outExtra}/>`);
+  L.push('  <xsl:strip-space elements="*"/>');
+  L.push('');
+  L.push('  <xsl:template match="/">');
+
+  if (outputMode === 'xml') genXMLBody(L, outsideFE, insideFE, foreachXpath);
+  else                      genTextBody(L, outsideFE, insideFE, foreachXpath);
+
+  L.push('  </xsl:template>');
+  if (needsDate) dateTemplateLines().forEach(l => L.push(l));
+  L.push('');
+  L.push('</xsl:stylesheet>');
+  return L.join('\n');
+}
+
+// ══════════════════════════════════════════════════════════ TABLE RENDER ══
+
+function renderTable(fields, foreachXpath) {
+  const body = document.getElementById('tblBody');
+  body.innerHTML = '';
+
+  if (!fields.length) {
+    body.innerHTML = '<div class="tbl-empty">No fields found in the XML document.</div>';
+    return;
+  }
+
+  fields.forEach((field, idx) => {
+    const defaultChecked = true;
+    const defaultDate    = field.datatype === 'date';
+    const xpathShow      = field.inForeach ? field.relXpath : field.fullXpath;
+    const sampleShort    = field.sample.length > 26
+      ? field.sample.slice(0, 24) + '…' : field.sample;
+
+    let nameClass = 'name-str';
+    if      (field.isAttr)               nameClass = 'name-attr';
+    else if (field.datatype === 'date')   nameClass = 'name-date';
+    else if (field.datatype === 'number') nameClass = 'name-num';
+
+    const foreachPill = field.inForeach
+      ? `<span class="foreach-pill" title="Inside xsl:for-each">fx</span>` : '';
+
+    const row = document.createElement('div');
+    row.className = `tbl-row tbl-grid ${idx % 2 === 0 ? 'row-odd' : 'row-even'}${field.inForeach ? ' in-foreach' : ''}`;
+    row.innerHTML = `
+      <div class="td"><input type="checkbox" class="chk-inc" data-idx="${idx}" checked></div>
+      <div class="td"><span class="${nameClass}">${escHtml(field.displayName)}</span></div>
+      <div class="td"><code title="${escHtml(xpathShow)}">${foreachPill}${escHtml(xpathShow)}</code></div>
+      <div class="td"><span class="type-badge type-${field.datatype}">${field.datatype}</span></div>
+      <div class="td"><span class="sample" title="${escHtml(field.sample)}">${escHtml(sampleShort)}</span></div>
+      <div class="td"><input type="checkbox" class="chk-date" data-idx="${idx}"${defaultDate ? ' checked' : ''}></div>
+    `;
+    body.appendChild(row);
+  });
+
+  // Auto-regen on every checkbox change
+  body.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    cb.addEventListener('change', regen);
+  });
+}
+
+function getSelections() {
+  return Array.from(document.querySelectorAll('.tbl-row')).map(row => ({
+    include: row.querySelector('.chk-inc').checked,
+    dateFmt: row.querySelector('.chk-date').checked
+  }));
+}
+
+// ══════════════════════════════════════════════════════════ REGEN ════
+
+function regen() {
+  if (!state.fields.length) return;
+  const outputMode = document.querySelector('input[name="outMode"]:checked').value;
+  const selections = getSelections();
+  try {
+    const xslt = buildXSLT(state.fields, selections, outputMode,
+                            state.foreachXpath, state.nsMap);
+    const ta = document.getElementById('xsltOut');
+    ta.value = xslt;
+    const lines = xslt.split('\n').length;
+    document.getElementById('lineCount').textContent = `${lines} lines`;
+  } catch (e) {
+    document.getElementById('xsltOut').value = `<!-- Error generating XSLT: ${e.message} -->`;
+  }
+}
+
+// ══════════════════════════════════════════════════════════ PARSE HANDLER ══
+
+function doParse() {
+  const xmlText = document.getElementById('xmlIn').value.trim();
+  if (!xmlText) {
+    toast('⚠ Paste or load an XML document first.', '', 3000);
+    return;
+  }
+  try {
+    const { fields, foreachXpath, rootTag, nsMap } = parseXMLDoc(xmlText);
+
+    state.fields       = fields;
+    state.foreachXpath = foreachXpath;
+    state.rootTag      = rootTag;
+    state.nsMap        = nsMap;
+
+    renderTable(fields, foreachXpath);
+
+    // Field count
+    const feLabel = foreachXpath
+      ? `  ·  repeating on: ${foreachXpath.split('/').pop()}`
+      : '  ·  no repeating elements';
+    document.getElementById('fieldCount').textContent =
+      `${fields.length} field${fields.length !== 1 ? 's' : ''} found${feLabel}`;
+
+    // Namespace badges
+    const badges = document.getElementById('nsBadges');
+    badges.innerHTML = '';
+    for (const [uri, prefix] of Object.entries(nsMap)) {
+      const b = document.createElement('span');
+      b.className = 'ns-badge';
+      b.title = uri;
+      b.textContent = prefix + ':';
+      badges.appendChild(b);
+    }
+
+    // Auto-generate XSLT
+    regen();
+
+    const nsNote = Object.keys(nsMap).length > 0
+      ? `  ·  ${Object.keys(nsMap).length} namespace(s) detected` : '';
+    setStatus(`Parsed <${rootTag}>  ·  ${fields.length} fields${feLabel}${nsNote}`);
+    toast(`✓ Parsed ${fields.length} fields from <${rootTag}>`, 'ok');
+
+  } catch (e) {
+    toast('✗ ' + e.message, 'err', 5000);
+    setStatus('✗ ' + e.message);
+  }
+}
+
+// ══════════════════════════════════════════════════════════ FILE I/O ══
+
+function loadFile() { document.getElementById('fileInput').click(); }
+
+function onFileChosen(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('xmlIn').value = e.target.result;
+    setStatus(`Loaded: ${file.name}`);
+    toast(`✓ Loaded ${file.name}`, 'ok');
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+// Drag & drop onto the XML card
+const xmlCard = document.getElementById('xmlCard');
+xmlCard.addEventListener('dragover',  e => { e.preventDefault(); xmlCard.classList.add('drag-over'); });
+xmlCard.addEventListener('dragleave', ()  => xmlCard.classList.remove('drag-over'));
+xmlCard.addEventListener('drop', e => {
+  e.preventDefault(); xmlCard.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      document.getElementById('xmlIn').value = ev.target.result;
+      setStatus(`Loaded: ${file.name}`);
+    };
+    reader.readAsText(file);
+  }
+});
+
+// ══════════════════════════════════════════════════════════ SELECT / CLEAR ══
+
+function selectAll() {
+  document.querySelectorAll('.chk-inc').forEach(cb => { cb.checked = true; });
+  regen();
+}
+
+function deselectAll() {
+  document.querySelectorAll('.chk-inc').forEach(cb => { cb.checked = false; });
+  regen();
+}
+
+function clearAll() {
+  document.getElementById('xmlIn').value  = '';
+  document.getElementById('xsltOut').value = '';
+  document.getElementById('tblBody').innerHTML =
+    '<div class="tbl-empty">Parse an XML document above to see all fields here.<br>Check ✓ to include a field · Check 📅 to format as a date.</div>';
+  document.getElementById('fieldCount').textContent = '';
+  document.getElementById('nsBadges').innerHTML = '';
+  document.getElementById('lineCount').textContent = '';
+  state.fields = []; state.foreachXpath = null; state.rootTag = null; state.nsMap = {};
+  setStatus('Cleared.  Paste or load an XML document to start.');
+}
+
+// ══════════════════════════════════════════════════════════ COPY / SAVE ══
+
+function copyXSLT() {
+  const txt = document.getElementById('xsltOut').value.trim();
+  if (!txt || txt.startsWith('←') || txt.startsWith('<!--')) {
+    toast('Nothing to copy — parse an XML document first.'); return;
+  }
+  navigator.clipboard.writeText(txt)
+    .then(() => toast('✓ Copied to clipboard!', 'ok'))
+    .catch(() => toast('⚠ Copy failed — select all and copy manually.', 'err'));
+}
+
+function saveXSLT() {
+  const txt = document.getElementById('xsltOut').value.trim();
+  if (!txt || txt.startsWith('←') || txt.startsWith('<!--')) {
+    toast('Nothing to save — parse an XML document first.'); return;
+  }
+  const blob = new Blob([txt], { type: 'application/xslt+xml' });
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(blob),
+    download: (state.rootTag || 'output') + '.xslt'
+  });
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('✓ File downloaded!', 'ok');
+  setStatus(`Saved ${(state.rootTag || 'output')}.xslt`);
+}
+</script>
+</body>
+</html>
